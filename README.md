@@ -1,17 +1,18 @@
-# 🍔 Smart Food Ordering System
+# 🍔 Smart Food Ordering System with AI Chatbot
 
 ## 📌 Project Overview
 
-Smart Food Ordering System is a full-stack web application designed to simplify online food ordering and order management.
+Smart Food Ordering System is a full-stack web application that integrates an AI chatbot to enhance the online food ordering experience and simplify order management.
 
-## ✨ Features
+## ✨ Key Features
 
-- User-friendly food ordering interface
-- Order management
-- Payment interface
-- Admin dashboard
-- MongoDB database integration
-- Frontend and backend integration
+- 🤖 Integrated AI chatbot
+- 🍔 User-friendly food ordering interface
+- 📋 Order management
+- 💳 Payment interface
+- 📊 Admin dashboard
+- 🗄️ MongoDB database integration
+- 🔄 Frontend and backend integration
 
 ## 🛠️ Technologies Used
 
@@ -26,7 +27,7 @@ Smart Food Ordering System is a full-stack web application designed to simplify 
 - **public/** — Frontend pages and styling
 - **backend/** — Server and database operations
 - **.gitignore** — Excludes private configuration and dependencies
-- **.env.example** — Environment configuration template
+- **backend/.env.example** — Environment configuration template
 
 ## 🔐 Environment Configuration
 
@@ -34,12 +35,12 @@ Private environment variables are excluded from the repository. Use `backend/.en
 
 ## 🎯 Project Purpose
 
-This academic project demonstrates practical skills in full-stack web development, database management, and software development.
+This academic project demonstrates practical skills in full-stack web development, chatbot integration, database management, and software development.
 
 ## 👨‍💻 Developer
 
 **Shaheer Ramay**
 
-Passionate about software development and building practical web applications.
+Passionate about software development, artificial intelligence, and building practical web applications.
 
 ⭐ Feel free to explore the project and provide feedback!
