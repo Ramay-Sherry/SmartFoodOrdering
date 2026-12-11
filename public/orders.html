@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Details | SmartBite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand brand-link" href="/" title="Customer menu">🍽️</a>
+      <nav>
+        <a class="nav-button nav-link" href="/" title="Customer menu" aria-label="Customer menu">⌂</a>
+        <a class="nav-button nav-link active" href="/orders.html" title="Order details" aria-label="Order details">▤</a>
+        <a class="nav-button nav-link" href="/admin.html" title="Admin panel" aria-label="Admin panel">⚙</a>
+      </nav>
+    </aside>
+
+    <main class="admin-dashboard">
+      <header class="topbar admin-topbar">
+        <div>
+          <h1>My Orders</h1>
+          <p>Review orders placed from this browser.</p>
+        </div>
+        <a class="back-to-menu" href="/">← Back to menu</a>
+      </header>
+
+      <div class="admin-page-content">
+        <div class="admin-page-heading">
+          <div>
+            <h2>My order history</h2>
+            <p>Only orders placed here are shown. Admin reports are separate.</p>
+          </div>
+          <button class="admin-refresh" type="button" onclick="loadOrders()">Refresh orders</button>
+        </div>
+
+        <p id="ordersMessage" class="admin-message" role="status" aria-live="polite"></p>
+
+        <section class="order-summary-cards" aria-label="Order summary">
+          <article class="order-summary-card">
+            <span>My orders</span>
+            <strong id="orderCount">—</strong>
+          </article>
+          <article class="order-summary-card">
+            <span>Items ordered</span>
+            <strong id="itemCount">—</strong>
+          </article>
+          <article class="order-summary-card">
+            <span>Total order value</span>
+            <strong id="orderValue">—</strong>
+          </article>
+        </section>
+
+        <section id="ordersList" class="orders-page-list" aria-live="polite">
+          <p class="empty-state">Loading orders…</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="orders.js"></script>
+</body>
+</html>

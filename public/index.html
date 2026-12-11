@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartBite Food Ordering</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <button class="brand" title="Home" onclick="scrollToTop()">🍽️</button>
+      <nav>
+        <button class="nav-button active" title="Home">⌂</button>
+        <a class="nav-button nav-link" href="/orders.html" title="Order details" aria-label="Order details">▤</a>
+        <button class="nav-button" title="Favorites">♡</button>
+        <a class="nav-button nav-link" href="/admin.html" title="Admin panel" aria-label="Admin panel">⚙</a>
+      </nav>
+    </aside>
+
+    <main class="dashboard">
+      <header class="topbar">
+        <h1>Today Menu <span>😋</span></h1>
+        <label class="search-box">
+          <input id="searchInput" type="search" placeholder="Search by food name" oninput="filterFoods()">
+          <span>⌕</span>
+        </label>
+        <div class="profile">
+          <button class="notification" title="Notifications">♧</button>
+          <div class="avatar">JM</div>
+          <div class="profile-copy">
+            <strong>Jeremy</strong>
+            <small>User</small>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-grid">
+        <section class="main-content">
+          <div class="hero">
+            <div class="hero-art" aria-hidden="true">
+              <div class="delivery-person">🛵</div>
+              <div class="hero-bag">SHOP</div>
+            </div>
+            <div class="hero-copy">
+              <h2>Hello Jeremy,</h2>
+              <p>Get free delivery every $20 purchase</p>
+              <button onclick="document.querySelector('.menu-section').scrollIntoView({behavior:'smooth'})">
+                Learn More
+              </button>
+            </div>
+            <div class="hero-shapes">
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+
+          <section class="category-section">
+            <div class="section-heading">
+              <h2>Menu Category</h2>
+              <button onclick="clearCategory()">View All <span>»</span></button>
+            </div>
+            <div class="categories" id="categories">
+              <button class="category active" data-category="Pizza" onclick="selectCategory('Pizza')">
+                <b>🍕</b><span>Pizza</span><i>›</i>
+              </button>
+              <button class="category" data-category="Burger" onclick="selectCategory('Burger')">
+                <b>🍔</b><span>Burger</span><i>›</i>
+              </button>
+              <button class="category" data-category="Roll" onclick="selectCategory('Roll')">
+                <b>🌭</b><span>Hotdog</span><i>›</i>
+              </button>
+              <button class="category" data-category="Taco" onclick="selectCategory('Taco')">
+                <b>🌮</b><span>Taco</span><i>›</i>
+              </button>
+              <button class="category" data-category="Snacks" onclick="selectCategory('Snacks')">
+                <b>🍟</b><span>Snack</span><i>›</i>
+              </button>
+              <button class="category" data-category="Drinks" onclick="selectCategory('Drinks')">
+                <b>🥤</b><span>Drink</span><i>›</i>
+              </button>
+            </div>
+          </section>
+
+          <section class="menu-section">
+            <div class="food-grid" id="foodMenu"></div>
+          </section>
+
+        </section>
+
+        <aside class="right-panel">
+          <a class="debit-card" href="/payment.html" aria-label="Open the payment card information page">
+            <div class="card-top">
+              <span>Payment Method</span>
+              <strong>VISA</strong>
+            </div>
+            <strong class="card-action">Add payment card</strong>
+            <div class="card-bottom">
+              <span>Demo checkout</span>
+              <span>Click to add →</span>
+            </div>
+          </a>
+
+          <section class="order-panel" id="customerCart">
+            <div class="section-heading">
+              <h2>Order Menu</h2>
+              <button onclick="clearCart()">View All <span>»</span></button>
+            </div>
+            <div id="cart" class="cart-list"></div>
+            <div class="checkout">
+              <h3 id="total">Total: Rs. 0</h3>
+              <input id="customerName" placeholder="Enter customer name">
+              <button onclick="placeOrder()">Place Order</button>
+              <p id="message"></p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div class="chat-widget">
+    <section id="chatPanel" class="chat-panel" aria-label="SmartBite food assistant" hidden>
+      <header class="chat-header">
+        <div class="chat-assistant-avatar" aria-hidden="true">🍽️</div>
+        <div class="chat-title">
+          <strong>SmartBite Assistant</strong>
+          <span><i></i> Menu-aware demo</span>
+        </div>
+        <button class="chat-close" type="button" onclick="toggleChat(false)" aria-label="Close chat">×</button>
+      </header>
+
+      <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+        <div class="bot-message">Hi there! 👋 I can help you explore the menu or build an order. What sounds good?</div>
+        <div class="chat-suggestions" aria-label="Suggested messages">
+          <button type="button" onclick="sendQuickMessage('Recommend something')">✨ Recommend something</button>
+          <button type="button" onclick="sendQuickMessage('Show menu')">🍴 Show menu</button>
+        </div>
+      </div>
+
+      <form id="chatForm" class="chat-input">
+        <input type="text" id="chatInput" autocomplete="off"
+          placeholder="Ask about food or start an order…" aria-label="Message the food assistant">
+        <button type="submit" aria-label="Send message">➤</button>
+      </form>
+      <p class="chat-disclaimer">Demo assistant · replies use the current menu</p>
+    </section>
+
+    <button id="chatLauncher" class="chat-launcher" type="button"
+      aria-controls="chatPanel" aria-expanded="false" onclick="toggleChat()">
+      <span class="launcher-icon" aria-hidden="true">✦</span>
+      <span>Ask SmartBite</span>
+      <span class="launcher-dot" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

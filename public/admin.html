@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel | SmartBite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand brand-link" href="/" title="Customer menu">🍽️</a>
+      <nav>
+        <a class="nav-button nav-link" href="/" title="Customer menu" aria-label="Customer menu">⌂</a>
+        <a class="nav-button nav-link" href="/orders.html" title="Order details" aria-label="Order details">▤</a>
+        <a class="nav-button nav-link active" href="/admin.html" title="Admin panel" aria-label="Admin panel">⚙</a>
+      </nav>
+    </aside>
+
+    <main class="admin-dashboard">
+      <header class="topbar admin-topbar">
+        <div>
+          <h1>Admin Panel</h1>
+          <p>Manage your menu and customer orders</p>
+        </div>
+        <div class="admin-header-actions">
+          <a class="back-to-menu" href="/">← Back to menu</a>
+          <button id="adminLogout" class="admin-logout" type="button" onclick="adminLogout()" hidden>Sign out</button>
+        </div>
+      </header>
+
+      <section id="adminLogin" class="admin-login-card" hidden>
+        <div class="admin-login-icon">🔐</div>
+        <h2>Admin sign in</h2>
+        <p>Admin access is needed to manage menu items, orders, and database demos.</p>
+        <form id="adminLoginForm" class="admin-login-form">
+          <label>
+            Username
+            <input name="username" autocomplete="username" required>
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" autocomplete="current-password" required>
+          </label>
+          <button type="submit">Sign in</button>
+        </form>
+        <p id="adminLoginMessage" class="admin-message" role="status" aria-live="polite"></p>
+        <small>Configure ADMIN_USERNAME and ADMIN_PASSWORD in backend/.env to enable admin sign in.</small>
+      </section>
+
+      <div id="adminContent" hidden>
+      <div class="admin-page-content">
+        <div class="admin-page-heading">
+          <div>
+            <h2>Menu management</h2>
+            <p>Add items and update prices in your food menu.</p>
+          </div>
+          <button class="admin-refresh" type="button" onclick="loadAdminData()">Refresh data</button>
+        </div>
+
+        <p id="foodAdminMessage" class="admin-message" role="status" aria-live="polite"></p>
+
+        <div class="admin-workspace">
+          <section class="admin-menu admin-card">
+            <h3>Add a menu item</h3>
+            <form id="foodForm" class="food-form">
+              <label>
+                Food name
+                <input name="name" placeholder="e.g. Margherita Pizza" required>
+              </label>
+              <label>
+                Category
+                <select name="category" required>
+                  <option value="">Choose category</option>
+                  <option>Pizza</option>
+                  <option>Burger</option>
+                  <option>Roll</option>
+                  <option>Taco</option>
+                  <option>Snacks</option>
+                  <option>Drinks</option>
+                </select>
+              </label>
+              <label>
+                Picture emoji (optional)
+                <input name="image" placeholder="🍕" maxlength="8">
+              </label>
+              <label>
+                Price (Rs.)
+                <input name="price" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+              </label>
+              <label>
+                Stock units
+                <input name="stock" type="number" min="0" step="1" value="100" required>
+              </label>
+              <button type="submit">Add to menu</button>
+            </form>
+
+            <h3 class="menu-prices-heading">Update prices and stock</h3>
+            <div id="foodAdminList" class="food-admin-list">
+              <p class="empty-state">Loading menu…</p>
+            </div>
+          </section>
+
+          <section class="admin-card orders-card">
+            <div class="section-heading">
+              <h3>Customer orders</h3>
+              <button type="button" onclick="loadOrders()">Refresh <span>↻</span></button>
+            </div>
+            <div id="orders" class="admin-orders-list">
+              <p class="empty-state">Loading orders…</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="admin-card database-demos">
+          <h3>Database feature demonstrations</h3>
+          <p>MongoDB enforces database validation, indexes, transactions, and atomic inventory updates.</p>
+          <div class="database-demo-actions">
+            <button type="button" onclick="runValidationDemo()">Test validation</button>
+            <button type="button" onclick="runTransactionRollback()">Test transaction rollback</button>
+            <button type="button" onclick="runQueryPlan()">Compare query plans</button>
+          </div>
+          <div id="validationResult" class="demo-result" role="status"></div>
+          <div id="transactionResult" class="demo-result" role="status"></div>
+          <div id="queryPlanResult" class="query-plan-result" role="status"></div>
+          <p class="concurrency-note">
+            Inventory safety: each order decrements stock atomically only when enough stock remains, so concurrent orders cannot oversell an item.
+          </p>
+        </section>
+
+        <section class="admin-card sales-report-card">
+          <div class="section-heading">
+            <div>
+              <h3>Sales by category</h3>
+              <small>Live aggregation with $match, $lookup, $group, and $sort</small>
+            </div>
+            <button type="button" onclick="loadSalesReport()">Run report <span>↻</span></button>
+          </div>
+          <div id="salesReport" class="sales-report-grid"></div>
+        </section>
+
+        <section class="admin-card large-data-card">
+          <div class="section-heading">
+            <div>
+              <h3>Large dataset</h3>
+              <small id="demoDatasetSummary">Seed 10,000 demo records with npm run seed:large-data</small>
+            </div>
+            <div class="pagination-actions">
+              <button id="previousPage" type="button" onclick="changeDemoPage(-1)" disabled>← Previous</button>
+              <span id="demoPageLabel">Page 1</span>
+              <button id="nextPage" type="button" onclick="changeDemoPage(1)" disabled>Next →</button>
+            </div>
+          </div>
+          <div id="demoRecords" class="demo-records"></div>
+        </section>
+      </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
