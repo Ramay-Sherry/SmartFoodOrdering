@@ -10,16 +10,20 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
-      <button class="brand" title="Home" onclick="scrollToTop()">🍽️</button>
+      <button class="brand" title="Home" onclick="showHome()">🍽️</button>
       <nav>
-        <button class="nav-button active" title="Home">⌂</button>
+        <button id="homeNav" class="nav-button active" type="button" title="Home"
+          aria-label="Home" onclick="showHome()">⌂</button>
+        <button class="nav-button" type="button" title="Order menu"
+          aria-label="Order menu and checkout" onclick="scrollToCart()">🛒</button>
         <a class="nav-button nav-link" href="/orders.html" title="Order details" aria-label="Order details">▤</a>
-        <button class="nav-button" title="Favorites">♡</button>
+        <button id="favoritesNav" class="nav-button" type="button" title="Show favorites"
+          aria-label="Show favorite items" aria-pressed="false" onclick="toggleFavorites()">♡</button>
         <a class="nav-button nav-link" href="/admin.html" title="Admin panel" aria-label="Admin panel">⚙</a>
       </nav>
     </aside>
 
-    <main class="dashboard">
+    <main class="dashboard" id="home">
       <header class="topbar">
         <h1>Today Menu <span>😋</span></h1>
         <label class="search-box">
@@ -52,21 +56,19 @@
             <div class="hero-copy">
               <h2>Hello Jeremy,</h2>
               <p>Get free delivery every $20 purchase</p>
-              <button onclick="document.querySelector('.menu-section').scrollIntoView({behavior:'smooth'})">
-                Learn More
-              </button>
+              <button onclick="scrollToSection('categories')">Explore Categories</button>
             </div>
             <div class="hero-shapes">
               <i></i><i></i><i></i><i></i>
             </div>
           </div>
 
-          <section class="category-section">
+          <section class="category-section" id="categories">
             <div class="section-heading">
               <h2>Menu Category</h2>
-              <button onclick="clearCategory()">View All <span>»</span></button>
+              <button onclick="clearCategory()">Browse Menu <span>»</span></button>
             </div>
-            <div class="categories" id="categories">
+            <div class="categories">
               <button class="category active" data-category="Pizza" onclick="selectCategory('Pizza')">
                 <b>🍕</b><span>Pizza</span><i>›</i>
               </button>
@@ -88,7 +90,7 @@
             </div>
           </section>
 
-          <section class="menu-section">
+          <section class="menu-section" id="menu">
             <div class="food-grid" id="foodMenu"></div>
           </section>
 

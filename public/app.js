@@ -1,6 +1,8 @@
 let cart = [];
 let foods = [];
 let selectedCategory = "All";
+let showingFavorites = false;
+const favoriteFoodIds = new Set();
 const ORDER_HISTORY_KEY = "smartbiteOrderHistory";
 const CART_KEY = "smartbiteCart";
 const DEMO_CARD_KEY = "smartbiteDemoCard";
@@ -213,13 +215,18 @@ function renderFoods() {
       (selectedCategory === "Pizza" && food.category === "Pizza");
     const searchMatches =
       !search || food.name.toLowerCase().includes(search);
-    return categoryMatches && searchMatches;
+    const favoriteMatches =
+      !showingFavorites || favoriteFoodIds.has(food._id);
+    return categoryMatches && searchMatches && favoriteMatches;
   });
 
   document.getElementById("foodMenu").innerHTML =
     filtered.map(food => `
       <article class="food-card">
-        <button class="favorite" onclick="toggleFavorite(this)" aria-label="Favorite">♡</button>
+        <button class="favorite ${favoriteFoodIds.has(food._id) ? "selected" : ""}"
+          type="button" onclick="toggleFavorite('${escapeHtml(food._id)}')"
+          aria-label="${favoriteFoodIds.has(food._id) ? "Remove " + escapeHtml(food.name) + " from favorites" : "Add " + escapeHtml(food.name) + " to favorites"}"
+          aria-pressed="${favoriteFoodIds.has(food._id)}">${favoriteFoodIds.has(food._id) ? "♥" : "♡"}</button>
         <div class="food-emoji">${escapeHtml(food.image || foodImageFor(food))}</div>
         <h3>${escapeHtml(food.name)}</h3>
         <p>${escapeHtml(food.category)}</p>
@@ -243,7 +250,9 @@ function renderFoods() {
         </div>
       </article>
     `).join("") ||
-    '<p class="empty-state">No matching food found.</p>';
+    `<p class="empty-state">${showingFavorites
+      ? "No favorite items yet. Tap a heart on a food item to add one."
+      : "No matching food found."}</p>`;
 }
 
 async function toggleFoodReviews(foodId, button) {
@@ -360,13 +369,45 @@ async function submitFoodReview(event, foodId) {
 }
 
 function selectCategory(category) {
+  showingFavorites = false;
   selectedCategory = category === "All" ? "All" : category;
+  updateCategoryButtons();
+  updateFavoriteNavigation();
+  renderFoods();
+  scrollToSection("menu");
+}
+
+function updateCategoryButtons() {
   document.querySelectorAll(".category").forEach(button => {
-    button.classList.toggle("active", category === "All"
+    button.classList.toggle("active", selectedCategory === "All"
       ? button.dataset.category === "Pizza"
       : button.dataset.category === selectedCategory);
   });
+}
+
+function updateFavoriteNavigation() {
+  document.getElementById("homeNav").classList.toggle("active", !showingFavorites);
+  const favoritesButton = document.getElementById("favoritesNav");
+  favoritesButton.classList.toggle("active", showingFavorites);
+  favoritesButton.setAttribute("aria-pressed", String(showingFavorites));
+}
+
+function showHome() {
+  if (showingFavorites) {
+    showingFavorites = false;
+    updateFavoriteNavigation();
+    renderFoods();
+  }
+  scrollToSection("home");
+}
+
+function toggleFavorites() {
+  showingFavorites = !showingFavorites;
+  selectedCategory = "All";
+  updateCategoryButtons();
+  updateFavoriteNavigation();
   renderFoods();
+  scrollToSection(showingFavorites ? "menu" : "home");
 }
 
 function clearCategory() {
@@ -377,9 +418,13 @@ function filterFoods() {
   renderFoods();
 }
 
-function toggleFavorite(button) {
-  button.classList.toggle("selected");
-  button.textContent = button.classList.contains("selected") ? "♥" : "♡";
+function toggleFavorite(foodId) {
+  if (favoriteFoodIds.has(foodId)) {
+    favoriteFoodIds.delete(foodId);
+  } else {
+    favoriteFoodIds.add(foodId);
+  }
+  renderFoods();
 }
 
 function addToCart(id) {
@@ -520,12 +565,14 @@ async function placeOrder() {
 }
 
 function scrollToCart() {
-  document.getElementById("customerCart")
-    .scrollIntoView({ behavior: "smooth" });
+  scrollToSection("customerCart");
 }
 
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: "smooth" });
+function scrollToSection(sectionId) {
+  const section = document.getElementById(sectionId);
+  if (section) {
+    section.scrollIntoView({ behavior: "auto", block: "start" });
+  }
 }
 
 restoreCart();
