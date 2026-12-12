@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Panel | SmartBite</title>
   <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +25,10 @@
           <p>Manage your menu and customer orders</p>
         </div>
         <div class="admin-header-actions">
+          <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
+            <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+            <span class="theme-toggle-label">Dark</span>
+          </button>
           <a class="back-to-menu" href="/">← Back to menu</a>
           <button id="adminLogout" class="admin-logout" type="button" onclick="adminLogout()" hidden>Sign out</button>
         </div>
@@ -106,11 +111,23 @@
               <h3>Customer orders</h3>
               <button type="button" onclick="loadOrders()">Refresh <span>↻</span></button>
             </div>
+            <p id="ordersAdminMessage" class="admin-message" role="status" aria-live="polite"></p>
             <div id="orders" class="admin-orders-list">
               <p class="empty-state">Loading orders…</p>
             </div>
           </section>
         </div>
+
+        <section class="admin-card customer-reviews-card">
+          <div class="section-heading">
+            <h3>Customer reviews</h3>
+            <button type="button" onclick="loadAdminReviews()">Refresh <span>↻</span></button>
+          </div>
+          <p id="reviewsAdminMessage" class="admin-message" role="status" aria-live="polite"></p>
+          <div id="customerReviews" class="customer-reviews-list">
+            <p class="empty-state">Loading reviews…</p>
+          </div>
+        </section>
 
         <section class="admin-card database-demos">
           <h3>Database feature demonstrations</h3>
@@ -155,6 +172,14 @@
         </section>
       </div>
       </div>
+      <footer class="site-credit">
+        <span class="site-credit-label">Powered by</span>
+        <span class="site-credit-names">
+          <strong>Shaheer Ramay</strong>
+          <span class="site-credit-separator" aria-hidden="true">|</span>
+          <strong>Syed Fahad Hussain</strong>
+        </span>
+      </footer>
     </main>
   </div>
 

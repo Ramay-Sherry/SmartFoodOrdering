@@ -85,6 +85,40 @@ button { cursor: pointer; }
 }
 
 .dashboard { min-width: 0; }
+.site-credit {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 14px 24px;
+  border-top: 2px solid var(--orange-dark);
+  background: #292c35;
+  color: #b7bac2;
+  font-size: 11px;
+  text-align: center;
+}
+.site-credit-label {
+  color: #b7bac2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+.site-credit-names {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.site-credit-names strong {
+  color: #fff;
+  font-weight: 600;
+}
+.site-credit-separator { color: var(--orange); }
+.admin-dashboard > .site-credit {
+  margin: 0 34px 24px;
+  border-radius: 8px;
+}
 
 .topbar {
   height: 92px;
@@ -236,6 +270,20 @@ button { cursor: pointer; }
   color: white;
   font-size: 12px;
   font-weight: 700;
+  transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.hero-copy button:hover,
+.hero-copy button:focus-visible {
+  transform: scale(1.06);
+  background: var(--orange-dark);
+  box-shadow: 0 8px 18px rgba(239, 127, 18, .35);
+}
+.hero-copy button:focus-visible {
+  outline: 2px solid var(--orange-dark);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy button { transition: none; }
 }
 
 .hero-shapes i {
@@ -294,15 +342,19 @@ button { cursor: pointer; }
   grid-template-rows: 1fr auto;
   justify-items: center;
   align-items: center;
+  position: relative;
+  z-index: 0;
   border: 0;
   border-radius: 14px;
   background: #fafafa;
   color: #535660;
+  transition: transform .18s ease, box-shadow .18s ease;
 }
 
 .category b {
   font-size: 32px;
   filter: drop-shadow(0 5px 4px rgba(0,0,0,.12));
+  transition: transform .18s ease;
 }
 
 .category span { font-size: 12px; font-weight: 700; }
@@ -321,6 +373,24 @@ button { cursor: pointer; }
   box-shadow: 0 12px 22px rgba(255,152,0,.2);
 }
 .category.active i { display: grid; }
+@media (hover: hover) {
+  .category:hover {
+    z-index: 1;
+    transform: scale(1.06);
+    box-shadow: 0 12px 22px rgba(55,68,82,.14);
+  }
+  .category:hover b { transform: scale(1.12); }
+}
+.category:focus-visible {
+    outline: 2px solid var(--orange-dark);
+    outline-offset: 3px;
+  transform: scale(1.06);
+  box-shadow: 0 12px 22px rgba(55,68,82,.14);
+}
+.category:focus-visible b { transform: scale(1.12); }
+@media (prefers-reduced-motion: reduce) {
+  .category, .category b { transition: none; }
+}
 
 .menu-section { margin-top: 22px; }
 
@@ -345,6 +415,92 @@ button { cursor: pointer; }
 }
 .food-card h3 { margin: 8px 0 3px; font-size: 15px; }
 .food-card p { margin: 0; color: var(--muted); font-size: 11px; }
+.food-card .food-rating {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b47709;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.food-card .food-rating:hover { color: #9c6100; }
+.food-card .food-rating:focus-visible {
+  outline: 2px solid var(--orange-dark);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.food-reviews {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  text-align: left;
+}
+.food-review { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.food-review-heading, .admin-review-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.food-review-heading strong, .admin-review-heading strong { font-size: 12px; }
+.food-review-heading span { color: #b47709; white-space: nowrap; font-size: 11px; }
+.food-review > p, .food-review-reply p {
+  margin: 5px 0 0;
+  color: #5e626d;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.food-review-reply {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 7px;
+  background: #fff8eb;
+}
+.food-review-reply strong { color: #9c6100; font-size: 11px; }
+.food-review-form { display: grid; gap: 8px; margin-top: 12px; }
+.food-review-form h4 { margin: 0; font-size: 13px; }
+.food-review-form label {
+  display: grid;
+  gap: 5px;
+  color: #666a74;
+  font-size: 11px;
+}
+.food-review-form select, .food-review-form textarea,
+.admin-review-reply textarea, .order-status-control select {
+  width: 100%;
+  border: 1px solid #e6e8ec;
+  border-radius: 7px;
+  padding: 8px;
+  color: var(--text);
+  background: white;
+}
+.food-review-form textarea, .admin-review-reply textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+.food-review-form button, .admin-review-reply button, .order-status-save {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--orange);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+.review-sign-in, .review-form-message {
+  margin: 10px 0 0;
+  color: #666a74;
+  font-size: 11px;
+}
+.review-sign-in a { color: var(--orange-dark); font-weight: 700; }
+.review-form-message { color: #24966d; }
 .food-emoji {
   height: 92px;
   display: grid;
@@ -1234,6 +1390,34 @@ button { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 .orders-card .order-row small { font-size: 10px; }
+.order-status-control { width: 100%; }
+.order-status-control select { padding: 6px; font-size: 11px; }
+.order-status-save { padding: 6px 10px; }
+.order-status-save:disabled { cursor: not-allowed; opacity: .5; }
+.customer-reviews-card { margin-top: 20px; }
+.customer-reviews-card .section-heading { margin-bottom: 8px; }
+.customer-reviews-card .section-heading h3 { margin: 0; font-size: 16px; }
+.admin-review {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-review-heading span, .admin-review-heading small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.admin-review-heading small { white-space: nowrap; }
+.admin-review-comment {
+  margin: 10px 0;
+  color: #5e626d;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.admin-review-reply { display: grid; gap: 7px; }
+.admin-review-reply label { color: #666a74; font-size: 11px; }
+.customer-reviews-list { max-height: 700px; overflow-y: auto; }
 .database-demos, .sales-report-card, .large-data-card { margin-top: 20px; }
 .database-demos > h3, .sales-report-card .section-heading h3,
 .large-data-card .section-heading h3 {
@@ -1328,26 +1512,232 @@ button { cursor: pointer; }
 .demo-record-row strong { color: var(--text); }
 .demo-record-row small { color: var(--muted); text-align: right; }
 
+.profile-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.theme-toggle {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid #f1e2cf;
+  border-radius: 20px;
+  background: #fffaf3;
+  color: #8b570d;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.theme-toggle:hover { background: #fff1dc; }
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--orange-dark);
+  outline-offset: 3px;
+}
+.theme-toggle-icon { font-size: 16px; line-height: 1; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --orange: #f0a747;
+  --orange-dark: #d88932;
+  --text: #f0eee9;
+  --muted: #aab4c0;
+  --line: #394550;
+}
+html[data-theme="dark"] body {
+  background: #131a22;
+  color: var(--text);
+}
+html[data-theme="dark"] .app-shell,
+html[data-theme="dark"] .payment-card,
+html[data-theme="dark"] .admin-menu,
+html[data-theme="dark"] .admin-card,
+html[data-theme="dark"] .admin-login-card,
+html[data-theme="dark"] .order-summary-card,
+html[data-theme="dark"] .order-detail-card,
+html[data-theme="dark"] .orders-empty,
+html[data-theme="dark"] .food-reviews,
+html[data-theme="dark"] .chat-panel {
+  background: #202a35;
+  color: var(--text);
+}
+html[data-theme="dark"] .app-shell {
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .3);
+}
+html[data-theme="dark"] .sidebar {
+  border-color: #303c48;
+  background: #1b2530;
+}
+html[data-theme="dark"] .sidebar,
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .search-box,
+html[data-theme="dark"] .chat-input,
+html[data-theme="dark"] .order-detail-header,
+html[data-theme="dark"] .order-items {
+  border-color: #394550;
+}
+html[data-theme="dark"] .nav-button.active,
+html[data-theme="dark"] .search-box,
+html[data-theme="dark"] .category:not(.active),
+html[data-theme="dark"] .food-card,
+html[data-theme="dark"] .admin-section,
+html[data-theme="dark"] .cart-item,
+html[data-theme="dark"] .account-switch,
+html[data-theme="dark"] .concurrency-note {
+  background: #293541;
+  color: var(--text);
+}
+html[data-theme="dark"] .hero {
+  background: linear-gradient(115deg, #332e28, #3b332a);
+}
+html[data-theme="dark"] .hero-art {
+  background: linear-gradient(135deg, #9b6b34, #51402f);
+}
+html[data-theme="dark"] .hero-copy p { color: #d2c4ae; }
+html[data-theme="dark"] .food-review > p,
+html[data-theme="dark"] .food-review-reply p,
+html[data-theme="dark"] .review-sign-in,
+html[data-theme="dark"] .food-review-form label,
+html[data-theme="dark"] .payment-form label,
+html[data-theme="dark"] .account-form label,
+html[data-theme="dark"] .admin-login-form label,
+html[data-theme="dark"] .food-form label,
+html[data-theme="dark"] .admin-review-comment,
+html[data-theme="dark"] .admin-review-reply label,
+html[data-theme="dark"] .demo-result,
+html[data-theme="dark"] .query-plan-result,
+html[data-theme="dark"] .demo-record-row,
+html[data-theme="dark"] .order-item-line,
+html[data-theme="dark"] .account-switch button {
+  color: #c1c6d0;
+}
+html[data-theme="dark"] .checkout-demo-note { color: #d7bc8d; }
+html[data-theme="dark"] .food-review-reply,
+html[data-theme="dark"] .sales-report-item,
+html[data-theme="dark"] .account-switch button.account-switch-active,
+html[data-theme="dark"] .cart-emoji,
+html[data-theme="dark"] .chat-input,
+html[data-theme="dark"] .chat-disclaimer {
+  background: #303c48;
+  color: var(--text);
+}
+html[data-theme="dark"] .food-review-reply strong,
+html[data-theme="dark"] .back-to-menu,
+html[data-theme="dark"] .orders-empty a,
+html[data-theme="dark"] .account-switch button.account-switch-active,
+html[data-theme="dark"] .admin-logout {
+  color: #ffc46e;
+}
+html[data-theme="dark"] .back-to-menu,
+html[data-theme="dark"] .admin-logout {
+  background: #34303a;
+  border-color: #57432e;
+}
+html[data-theme="dark"] .food-review-form select,
+html[data-theme="dark"] .food-review-form textarea,
+html[data-theme="dark"] .admin-review-reply textarea,
+html[data-theme="dark"] .order-status-control select,
+html[data-theme="dark"] .payment-form input,
+html[data-theme="dark"] .account-form input,
+html[data-theme="dark"] .admin-login-form input,
+html[data-theme="dark"] .food-form input,
+html[data-theme="dark"] .food-form select,
+html[data-theme="dark"] .food-price-row input,
+html[data-theme="dark"] .checkout input,
+html[data-theme="dark"] .checkout select,
+html[data-theme="dark"] .chat-input input {
+  border-color: #465361;
+  background: #19232d;
+  color: var(--text);
+}
+html[data-theme="dark"] .chat-messages {
+  background: radial-gradient(circle at 100% 0, rgba(240, 167, 71, .08), transparent 35%), #19232d;
+  scrollbar-color: #465361 transparent;
+}
+html[data-theme="dark"] .bot-message {
+  border-color: #465361;
+  background: #303c48;
+  color: var(--text);
+}
+html[data-theme="dark"] .chat-suggestions button {
+  border-color: #5b4b37;
+  background: #293541;
+  color: #f2c277;
+}
+html[data-theme="dark"] .chat-suggestions button:hover { background: #3b3a36; }
+html[data-theme="dark"] .payment-page {
+  background: radial-gradient(circle at 15% 10%, rgba(240, 167, 71, .1) 0, transparent 30%), #131a22;
+}
+html[data-theme="dark"] .payment-demo-warning {
+  border-color: #61513a;
+  background: #35332d;
+  color: #ead7b3;
+}
+html[data-theme="dark"] .debit-card,
+html[data-theme="dark"] .payment-summary {
+  background: linear-gradient(135deg, #b87831, #985522);
+}
+html[data-theme="dark"] .payment-back,
+html[data-theme="dark"] .food-rating,
+html[data-theme="dark"] .food-review-heading span,
+html[data-theme="dark"] .sales-report-item strong {
+  color: #f2c277;
+}
+html[data-theme="dark"] .food-card .food-rating:hover { color: #ffd994; }
+html[data-theme="dark"] .demo-card-choice {
+  border-color: #394550;
+  background: #293541;
+}
+html[data-theme="dark"] .account-signout {
+  border-color: #465361;
+  background: #293541;
+  color: #f2c277;
+}
+html[data-theme="dark"] .review-form-message {
+  color: #72d6a4;
+}
+html[data-theme="dark"] .theme-toggle {
+  border-color: #5b4b37;
+  background: #302f2b;
+  color: #f2c277;
+}
+html[data-theme="dark"] .theme-toggle:hover { background: #3b3933; }
+html[data-theme="dark"] .chat-header {
+  background: linear-gradient(110deg, #a96727, #b87831);
+}
+html[data-theme="dark"] .chat-launcher {
+  background: linear-gradient(110deg, #a96727, #b87831);
+}
+
 @media (max-width: 1100px) {
   .content-grid { grid-template-columns: minmax(0, 1fr) 260px; }
   .topbar { grid-template-columns: 190px minmax(220px, 320px) 1fr; }
   .hero-art { width: 210px; }
   .categories { grid-template-columns: repeat(3, 1fr); }
+  .app-shell > .site-credit { padding-right: 190px; }
 }
 
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 58px minmax(0, 1fr); margin: 0; border-radius: 0; }
   .topbar { grid-template-columns: 1fr auto; height: auto; min-height: 82px; padding: 12px 18px; }
+  .admin-topbar { height: auto; min-height: 92px; flex-wrap: wrap; gap: 12px; }
+  .admin-header-actions { width: 100%; justify-content: flex-end; flex-wrap: nowrap; margin-left: 0; }
+  .admin-header-actions > * { flex: 0 0 auto; white-space: nowrap; }
   .search-box { grid-row: 2; grid-column: 1 / -1; }
   .profile-copy, .notification { display: none; }
   .content-grid { grid-template-columns: 1fr; padding: 18px; }
-  .right-panel { grid-row: 1; }
+  .right-panel { grid-row: 2; }
   .debit-card { max-width: 300px; }
   .hero-art { width: 180px; }
   .delivery-person { left: 25px; }
   .food-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
   .admin-workspace { grid-template-columns: 1fr; }
   .admin-page-content { padding: 22px 18px; }
+  .admin-dashboard > .site-credit { margin: 0 18px 18px; }
   .payment-layout { grid-template-columns: 1fr; }
   .payment-summary { order: -1; }
   .order-summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1356,9 +1746,22 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 520px) {
+  .profile-actions { gap: 6px; }
+  .theme-toggle { min-height: 36px; padding: 0 9px; }
+  .admin-header-actions .theme-toggle { padding: 0 8px; }
+  .payment-header { flex-wrap: wrap; gap: 10px; }
+  .app-shell > .site-credit {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px 150px 12px 16px;
+  }
+  .app-shell > .site-credit .site-credit-names {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
   .order-summary-cards { grid-template-columns: 1fr; }
   .order-detail-meta { grid-template-columns: 1fr 1fr; }
-  .admin-header-actions { gap: 6px; }
+  .admin-header-actions { gap: 6px; flex-wrap: wrap; }
   .admin-logout, .back-to-menu { padding: 8px 9px; font-size: 11px; }
   .large-data-card .section-heading { flex-direction: column; gap: 10px; }
   .demo-record-row { grid-template-columns: 54px 1fr 78px; font-size: 10px; }

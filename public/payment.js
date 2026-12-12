@@ -19,7 +19,7 @@ function hasDemoCard() {
 function renderDemoCard() {
   const saved = hasDemoCard();
   document.getElementById("saveDemoCard").textContent =
-    saved ? "Demo card added" : "Add demo card";
+    saved ? "Payment card added" : "Add Payment Card";
   document.getElementById("saveDemoCard").disabled = saved;
   document.getElementById("removeDemoCard").hidden = !saved;
   showPaymentStatus(

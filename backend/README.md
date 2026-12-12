@@ -35,11 +35,13 @@ Customers can create an account from the **Sign in** link. Passwords are stored 
 
 Checkout supports cash on delivery and a simulated Visa ending in 4242. The demo card is only a local display preference: the app never accepts or stores real card details, and demo-card orders are not charged.
 
+Signed-in customers can leave or edit one 1–5 star review per menu item. Reviews and average ratings appear on the customer menu, and admins can reply from the **Customer reviews** section. Admins can also update order statuses from **Customer orders** and edit menu prices and stock from **Update prices and stock**.
+
 On a MongoDB replica set, order placement and cancellation use transactions. On a standalone local MongoDB server, order placement uses atomic stock reservations with compensating rollback; that fallback is suitable for this demo but is not a multi-document transaction. Transaction demonstration tools still require a replica set. MongoDB Atlas replica sets also work.
 
 ## Demonstrating the eight database features
 
-Open `http://localhost:3000/` for the customer menu. Open `http://localhost:3000/admin.html` and sign in using the configured admin credentials. The admin session is held in an HTTP-only, signed, eight-hour cookie. Customer pages can browse the menu and place orders; menu editing, order reports, and database demonstrations require the admin role.
+Open `http://localhost:3000/` for the customer menu. Open `http://localhost:3000/admin.html` and sign in using the configured admin credentials. The admin session is held in an HTTP-only, signed, eight-hour cookie. Customer pages can browse the menu and place orders; menu editing, order administration, review replies, sales reports, and database demonstrations require the admin role.
 
 1. **Validation:** The large-data seed creates a MongoDB `$jsonSchema` validator on `demo_records`. Use **Test validation** to attempt an invalid insert and see MongoDB reject it.
 2. **Indexes:** Mongoose creates indexes for menu availability/category, food names, and order status/date and item references. The large-data seed creates a unique `recordNumber` index.

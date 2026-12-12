@@ -183,12 +183,104 @@ async function loadOrders() {
           <div>
             <strong>Rs. ${Number(order.total).toFixed(2)}</strong>
             <small>${escapeHtml(order.status)}</small>
+            <label class="order-status-control">
+              <span class="sr-only">Update status for order ${escapeHtml(order._id)}</span>
+              <select id="orderStatus-${escapeHtml(order._id)}"
+                ${order.status === "Cancelled" ? "disabled" : ""}>
+                ${["Pending", "Preparing", "Completed"].map(status => `
+                  <option value="${status}" ${order.status === status ? "selected" : ""}>
+                    ${status}
+                  </option>
+                `).join("")}
+                ${order.status === "Cancelled"
+                  ? '<option value="Cancelled" selected>Cancelled</option>'
+                  : ""}
+              </select>
+            </label>
+            <button type="button" class="order-status-save"
+              onclick="updateOrderStatus('${escapeHtml(order._id)}')"
+              ${order.status === "Cancelled" ? "disabled" : ""}>
+              Update
+            </button>
           </div>
         </article>
       `).join("")
       : '<p class="empty-state">No customer orders yet.</p>';
   } catch (error) {
     ordersList.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function updateOrderStatus(orderId) {
+  const statusControl = document.getElementById(`orderStatus-${orderId}`);
+  const message = document.getElementById("ordersAdminMessage");
+  message.textContent = "";
+  message.classList.remove("error");
+
+  try {
+    await readResponse(await fetch(`/api/orders/${orderId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: statusControl.value })
+    }));
+    message.textContent = "Order status updated.";
+    await loadOrders();
+  } catch (error) {
+    message.textContent = error.message;
+    message.classList.add("error");
+  }
+}
+
+async function loadAdminReviews() {
+  const reviewsList = document.getElementById("customerReviews");
+  reviewsList.innerHTML = '<p class="empty-state">Loading reviews…</p>';
+
+  try {
+    const reviews = await readResponse(await fetch("/api/admin/reviews"));
+    reviewsList.innerHTML = reviews.length
+      ? reviews.map(review => `
+        <article class="admin-review">
+          <div class="admin-review-heading">
+            <div>
+              <strong>${escapeHtml(review.foodName)}</strong>
+              <span>${escapeHtml(review.customerName)} · ${Number(review.rating)}/5 ★</span>
+            </div>
+            <small>${new Date(review.createdAt).toLocaleString()}</small>
+          </div>
+          <p class="admin-review-comment">${escapeHtml(review.comment)}</p>
+          <form class="admin-review-reply" onsubmit="replyToReview(event, '${escapeHtml(review._id)}')">
+            <label for="reviewReply-${escapeHtml(review._id)}">Reply to customer</label>
+            <textarea id="reviewReply-${escapeHtml(review._id)}" name="reply"
+              maxlength="1000" required>${escapeHtml(review.adminReply || "")}</textarea>
+            <button type="submit">${review.adminReply ? "Update reply" : "Send reply"}</button>
+          </form>
+        </article>
+      `).join("")
+      : '<p class="empty-state">No customer reviews yet.</p>';
+  } catch (error) {
+    reviewsList.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function replyToReview(event, reviewId) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const reply = new FormData(form).get("reply");
+  const message = document.getElementById("reviewsAdminMessage");
+  message.textContent = "";
+  message.classList.remove("error");
+
+  try {
+    await readResponse(await fetch(`/api/admin/reviews/${reviewId}/reply`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reply })
+    }));
+    message.textContent = "Reply saved.";
+    await loadAdminReviews();
+  } catch (error) {
+    message.textContent = error.message;
+    message.classList.add("error");
   }
 }
 
@@ -311,6 +403,7 @@ async function loadAdminData() {
   await Promise.all([
     loadFoods(),
     loadOrders(),
+    loadAdminReviews(),
     loadSalesReport(),
     loadDemoRecords(1)
   ]);

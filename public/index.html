@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SmartBite Food Ordering</title>
   <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -25,14 +26,20 @@
           <input id="searchInput" type="search" placeholder="Search by food name" oninput="filterFoods()">
           <span>⌕</span>
         </label>
-        <a class="profile profile-link" id="accountLink" href="/account.html" aria-label="Sign in or manage your account">
-          <span class="notification" aria-hidden="true">♧</span>
-          <div class="avatar" id="profileAvatar">SI</div>
-          <div class="profile-copy">
-            <strong id="profileName">Sign in</strong>
-            <small id="profileRole">Customer account</small>
-          </div>
-        </a>
+        <div class="profile-actions">
+          <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
+            <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+            <span class="theme-toggle-label">Dark</span>
+          </button>
+          <a class="profile profile-link" id="accountLink" href="/account.html" aria-label="Sign in or manage your account">
+            <span class="notification" aria-hidden="true">♧</span>
+            <div class="avatar" id="profileAvatar">SI</div>
+            <div class="profile-copy">
+              <strong id="profileName">Sign in</strong>
+              <small id="profileRole">Customer account</small>
+            </div>
+          </a>
+        </div>
       </header>
 
       <div class="content-grid">
@@ -91,9 +98,9 @@
           <a class="debit-card" href="/payment.html" aria-label="Open the payment card information page">
             <div class="card-top">
               <span>Payment Method</span>
-              <strong id="paymentCardBrand">DEMO</strong>
+              <strong id="paymentCardBrand">VISA</strong>
             </div>
-            <strong class="card-action" id="paymentCardLabel">Add demo card</strong>
+            <strong class="card-action" id="paymentCardLabel">Add Payment Card</strong>
             <div class="card-bottom">
               <span id="paymentCardDetails">No real card is stored</span>
               <span>Manage →</span>
@@ -127,6 +134,14 @@
         </aside>
       </div>
     </main>
+    <footer class="site-credit">
+      <span class="site-credit-label">Powered by</span>
+      <span class="site-credit-names">
+        <strong>Shaheer Ramay</strong>
+        <span class="site-credit-separator" aria-hidden="true">|</span>
+        <strong>Syed Fahad Hussain</strong>
+      </span>
+    </footer>
   </div>
 
   <div class="chat-widget">

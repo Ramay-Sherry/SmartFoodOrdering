@@ -105,10 +105,10 @@ async function loadCustomerSession() {
     document.getElementById("paymentMethod").value = "Cash on delivery";
   }
 
-  document.getElementById("paymentCardBrand").textContent = card ? "VISA" : "DEMO";
+  document.getElementById("paymentCardBrand").textContent = "VISA";
   document.getElementById("paymentCardLabel").textContent = card
-    ? "Demo Visa added"
-    : "Add demo card";
+    ? "Visa added"
+    : "Add Payment Card";
   document.getElementById("paymentCardDetails").textContent = card
     ? "Ending in 4242"
     : "No real card is stored";
@@ -223,6 +223,16 @@ function renderFoods() {
         <div class="food-emoji">${escapeHtml(food.image || foodImageFor(food))}</div>
         <h3>${escapeHtml(food.name)}</h3>
         <p>${escapeHtml(food.category)}</p>
+        <button type="button" class="food-rating"
+          id="foodRating-${escapeHtml(food._id)}"
+          aria-label="View or write a review for ${escapeHtml(food.name)}"
+          aria-controls="foodReviews-${escapeHtml(food._id)}" aria-expanded="false"
+          onclick="toggleFoodReviews('${escapeHtml(food._id)}', this)">
+          ${Number(food.reviewCount) > 0
+            ? `★ ${Number(food.averageRating).toFixed(1)} (${Number(food.reviewCount)} ${Number(food.reviewCount) === 1 ? "review" : "reviews"})`
+            : "No reviews yet"}
+        </button>
+        <section id="foodReviews-${escapeHtml(food._id)}" class="food-reviews" hidden></section>
         <div class="food-footer">
           <strong>Rs. ${food.price}</strong>
           <button class="add-button" onclick="addToCart('${food._id}')"
@@ -234,6 +244,119 @@ function renderFoods() {
       </article>
     `).join("") ||
     '<p class="empty-state">No matching food found.</p>';
+}
+
+async function toggleFoodReviews(foodId, button) {
+  const panel = document.getElementById(`foodReviews-${foodId}`);
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+  if (!panel.hidden && panel.dataset.loaded !== "true") {
+    await loadFoodReviews(foodId, panel);
+  }
+}
+
+async function loadFoodReviews(foodId, panel) {
+  panel.innerHTML = '<p class="empty-state">Loading reviews…</p>';
+  try {
+    const response = await fetch(`/api/foods/${foodId}/reviews`);
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "Could not load reviews.");
+    }
+
+    panel.innerHTML = `
+      ${result.reviews.length
+        ? result.reviews.map(review => `
+          <article class="food-review">
+            <div class="food-review-heading">
+              <strong>${escapeHtml(review.customerName)}</strong>
+              <span>${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}</span>
+            </div>
+            <p>${escapeHtml(review.comment)}</p>
+            ${review.adminReply
+              ? `<div class="food-review-reply"><strong>Restaurant reply</strong><p>${escapeHtml(review.adminReply)}</p></div>`
+              : ""}
+          </article>
+        `).join("")
+        : '<p class="empty-state">No reviews yet. Be the first to share your experience.</p>'}
+      ${result.canReview
+        ? `
+          <form class="food-review-form" onsubmit="submitFoodReview(event, '${escapeHtml(foodId)}')">
+            <h4>${result.viewerReview ? "Edit your review" : "Write a review"}</h4>
+            <label>
+              Rating
+              <select name="rating" required>
+                ${[5, 4, 3, 2, 1].map(rating => `
+                  <option value="${rating}"
+                    ${result.viewerReview && result.viewerReview.rating === rating ? "selected" : ""}>
+                    ${rating} ${rating === 1 ? "star" : "stars"}
+                  </option>
+                `).join("")}
+              </select>
+            </label>
+            <label>
+              Your review
+              <textarea name="comment" maxlength="1000" required
+                placeholder="Tell others what you thought…">${escapeHtml(result.viewerReview ? result.viewerReview.comment : "")}</textarea>
+            </label>
+            <button type="submit">${result.viewerReview ? "Update review" : "Submit review"}</button>
+          </form>
+        `
+        : '<p class="review-sign-in"><a href="/account.html">Sign in</a> to write a review. You can review each menu item once and edit it later.</p>'}
+      <p class="review-form-message" role="status" aria-live="polite"></p>
+    `;
+    panel.dataset.loaded = "true";
+    return result;
+  } catch (error) {
+    panel.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
+    return null;
+  }
+}
+
+async function submitFoodReview(event, foodId) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const panel = form.closest(".food-reviews");
+  const submitButton = form.querySelector('button[type="submit"]');
+  const formData = new FormData(form);
+  submitButton.disabled = true;
+
+  try {
+    const response = await fetch(`/api/foods/${foodId}/reviews`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rating: Number(formData.get("rating")),
+        comment: formData.get("comment")
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "Could not save your review.");
+    }
+
+    const reviewsResult = await loadFoodReviews(foodId, panel);
+    if (!reviewsResult) return;
+
+    const food = foods.find(item => item._id === foodId);
+    if (food) {
+      const ratingsTotal = reviewsResult.reviews.reduce(
+        (total, review) => total + Number(review.rating),
+        0
+      );
+      food.reviewCount = reviewsResult.reviews.length;
+      food.averageRating = food.reviewCount
+        ? Number((ratingsTotal / food.reviewCount).toFixed(1))
+        : 0;
+      document.getElementById(`foodRating-${foodId}`).textContent =
+        `★ ${food.averageRating.toFixed(1)} (${food.reviewCount} ${food.reviewCount === 1 ? "review" : "reviews"})`;
+    }
+    panel.querySelector(".review-form-message").textContent = result.message;
+  } catch (error) {
+    panel.querySelector(".review-form-message").textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
 }
 
 function selectCategory(category) {

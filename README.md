@@ -10,6 +10,7 @@ Smart Food Ordering System is a full-stack web application that integrates an AI
 - 🍔 User-friendly food ordering interface
 - 📋 Order management
 - 💳 Payment interface
+- 🌗 Persistent light and dark themes
 - 📊 Admin dashboard
 - 🗄️ MongoDB database integration
 - 🔄 Frontend and backend integration

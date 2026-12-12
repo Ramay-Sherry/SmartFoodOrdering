@@ -559,6 +559,47 @@ orderSchema.index({ customerId: 1, date: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 
+const reviewSchema = new mongoose.Schema({
+  foodId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Food",
+    required: true
+  },
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Customer",
+    required: true
+  },
+  rating: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 5,
+    validate: Number.isInteger
+  },
+  comment: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 1000
+  },
+  adminReply: {
+    type: String,
+    default: "",
+    trim: true,
+    maxlength: 1000
+  },
+  adminReplyAt: {
+    type: Date,
+    default: null
+  }
+}, { timestamps: true });
+
+reviewSchema.index({ customerId: 1, foodId: 1 }, { unique: true });
+reviewSchema.index({ foodId: 1, createdAt: -1 });
+
+const Review = mongoose.model("Review", reviewSchema);
+
 
 // ======================================================
 // FEATURE 8: SEED DATA
@@ -666,7 +707,31 @@ app.get("/api/foods", async (req, res) => {
       .sort({ category: 1, name: 1 })
       .lean();
 
-    res.json(foods);
+    const reviewSummaries = foods.length
+      ? await Review.aggregate([
+        { $match: { foodId: { $in: foods.map(food => food._id) } } },
+        {
+          $group: {
+            _id: "$foodId",
+            averageRating: { $avg: "$rating" },
+            reviewCount: { $sum: 1 }
+          }
+        }
+      ])
+      : [];
+    const summaryByFoodId = new Map(reviewSummaries.map(summary => [
+      summary._id.toString(),
+      summary
+    ]));
+
+    res.json(foods.map(food => {
+      const summary = summaryByFoodId.get(food._id.toString());
+      return {
+        ...food,
+        averageRating: summary ? Number(summary.averageRating.toFixed(1)) : 0,
+        reviewCount: summary ? summary.reviewCount : 0
+      };
+    }));
 
   } catch (error) {
 
@@ -710,6 +775,106 @@ app.get("/api/foods/:id", async (req, res) => {
 
   }
 
+});
+
+app.get("/api/foods/:id/reviews", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid food ID." });
+    }
+
+    const reviews = await Review.find({ foodId: req.params.id })
+      .sort({ createdAt: -1 })
+      .populate("customerId", "name")
+      .lean();
+    const customer = await customerFromRequest(req);
+    const viewerReview = customer
+      ? reviews.find(review =>
+        review.customerId && review.customerId._id.equals(customer._id)
+      )
+      : null;
+
+    res.json({
+      reviews: reviews.map(review => ({
+        _id: review._id,
+        customerName: review.customerId ? review.customerId.name : "Customer",
+        rating: review.rating,
+        comment: review.comment,
+        adminReply: review.adminReply,
+        adminReplyAt: review.adminReplyAt,
+        createdAt: review.createdAt
+      })),
+      viewerReview: viewerReview
+        ? {
+          rating: viewerReview.rating,
+          comment: viewerReview.comment
+        }
+        : null,
+      canReview: Boolean(customer)
+    });
+  } catch (error) {
+    console.error("Could not load food reviews:", error);
+    res.status(500).json({ message: "Could not load reviews." });
+  }
+});
+
+app.put("/api/foods/:id/reviews", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid food ID." });
+    }
+
+    const customer = await customerFromRequest(req);
+    if (!customer) {
+      return res.status(401).json({ message: "Sign in to leave a review." });
+    }
+
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const rating = Number(body.rating);
+    const comment = typeof body.comment === "string" ? body.comment.trim() : "";
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comment || comment.length > 1000) {
+      return res.status(400).json({
+        message: "Choose a 1–5 star rating and enter a review up to 1000 characters."
+      });
+    }
+
+    const foodExists = await Food.exists({
+      _id: req.params.id,
+      available: true
+    });
+    if (!foodExists) {
+      return res.status(404).json({ message: "Food not found." });
+    }
+
+    const review = await Review.findOneAndUpdate(
+      { foodId: req.params.id, customerId: customer._id },
+      {
+        $set: {
+          rating,
+          comment
+        }
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+        runValidators: true,
+        setDefaultsOnInsert: true
+      }
+    );
+
+    res.json({
+      message: "Review saved.",
+      review: {
+        rating: review.rating,
+        comment: review.comment
+      }
+    });
+  } catch (error) {
+    console.error("Could not save food review:", error);
+    res.status(500).json({ message: "Could not save your review." });
+  }
 });
 
 
@@ -1081,6 +1246,61 @@ app.get("/api/orders/mine", async (req, res) => {
   } catch (error) {
     console.error("Could not fetch customer orders:", error);
     res.status(500).json({ message: "Could not fetch your orders." });
+  }
+});
+
+app.get("/api/admin/reviews", requireAdmin, async (req, res) => {
+  try {
+    const reviews = await Review.find()
+      .sort({ createdAt: -1 })
+      .populate("customerId", "name")
+      .populate("foodId", "name")
+      .lean();
+
+    res.json(reviews.map(review => ({
+      _id: review._id,
+      customerName: review.customerId ? review.customerId.name : "Customer",
+      foodName: review.foodId ? review.foodId.name : "Removed food",
+      rating: review.rating,
+      comment: review.comment,
+      adminReply: review.adminReply,
+      createdAt: review.createdAt
+    })));
+  } catch (error) {
+    console.error("Could not load admin reviews:", error);
+    res.status(500).json({ message: "Could not load customer reviews." });
+  }
+});
+
+app.patch("/api/admin/reviews/:id/reply", requireAdmin, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid review ID." });
+    }
+
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const reply = typeof body.reply === "string" ? body.reply.trim() : "";
+    if (!reply || reply.length > 1000) {
+      return res.status(400).json({
+        message: "Enter a reply up to 1000 characters."
+      });
+    }
+
+    const review = await Review.findByIdAndUpdate(
+      req.params.id,
+      { $set: { adminReply: reply, adminReplyAt: new Date() } },
+      { returnDocument: "after", runValidators: true }
+    );
+    if (!review) {
+      return res.status(404).json({ message: "Review not found." });
+    }
+
+    res.json({ message: "Reply saved.", review });
+  } catch (error) {
+    console.error("Could not save admin review reply:", error);
+    res.status(500).json({ message: "Could not save the reply." });
   }
 });
 
@@ -1669,7 +1889,8 @@ async function startServer() {
     await Promise.all([
       Customer.init(),
       CustomerSession.init(),
-      Order.init()
+      Order.init(),
+      Review.init()
     ]);
 
     await seedFoods();
