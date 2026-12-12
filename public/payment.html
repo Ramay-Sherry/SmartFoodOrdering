@@ -15,60 +15,31 @@
 
     <div class="payment-layout">
       <section class="payment-card">
-        <h1>Add payment card</h1>
-        <p>Enter card details below to preview the demo checkout flow.</p>
+        <h1>Demo payment method</h1>
+        <p>Choose a simulated card for testing the checkout experience.</p>
         <div class="payment-demo-warning">
-          Demo only: do not enter real card details. This form does not send or save card information and does not process payments.
+          Demo only: no real payment is processed. This page never asks for or stores a real card number or security code.
         </div>
 
-        <form id="paymentForm" class="payment-form">
-          <label class="field-wide">
-            Name on card
-            <input name="cardholder" autocomplete="cc-name" placeholder="Example: Alex Smith" required>
-          </label>
-          <label class="field-wide">
-            Card number
-            <input
-              name="cardNumber"
-              inputmode="numeric"
-              autocomplete="cc-number"
-              placeholder="4242 4242 4242 4242"
-              pattern="[0-9 ]{12,23}"
-              maxlength="23"
-              required>
-          </label>
-          <label>
-            Expiration date
-            <input
-              name="expiry"
-              autocomplete="cc-exp"
-              placeholder="MM/YY"
-              pattern="(0[1-9]|1[0-2])/[0-9]{2}"
-              maxlength="5"
-              required>
-          </label>
-          <label>
-            Security code
-            <input
-              name="securityCode"
-              type="password"
-              inputmode="numeric"
-              autocomplete="cc-csc"
-              placeholder="3 or 4 digits"
-              pattern="[0-9]{3,4}"
-              maxlength="4"
-              required>
-          </label>
-          <button class="payment-submit" type="submit">Continue (demo only)</button>
-          <p id="paymentStatus" class="payment-status" role="status" aria-live="polite"></p>
-        </form>
+        <div class="demo-card-choice">
+          <span class="demo-card-icon" aria-hidden="true">VISA</span>
+          <div>
+            <strong>Test Visa ···· 4242</strong>
+            <small>A simulated card; not a real payment credential.</small>
+          </div>
+        </div>
+        <div class="demo-card-actions">
+          <button id="saveDemoCard" class="payment-submit" type="button">Add demo card</button>
+          <button id="removeDemoCard" class="account-signout" type="button" hidden>Remove demo card</button>
+        </div>
+        <p id="paymentStatus" class="payment-status" role="status" aria-live="polite"></p>
       </section>
 
       <aside class="payment-summary">
         <span>Payment method</span>
-        <h2>Debit Card</h2>
-        <p>SmartBite demo checkout</p>
-        <strong>No payment will be charged</strong>
+        <h2>Demo Visa</h2>
+        <p>Simulated checkout only</p>
+        <strong>No real card data or payment is used</strong>
       </aside>
     </div>
   </main>

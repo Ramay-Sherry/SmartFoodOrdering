@@ -2,6 +2,117 @@ let cart = [];
 let foods = [];
 let selectedCategory = "All";
 const ORDER_HISTORY_KEY = "smartbiteOrderHistory";
+const CART_KEY = "smartbiteCart";
+const DEMO_CARD_KEY = "smartbiteDemoCard";
+let currentCustomer = null;
+
+function restoreCart() {
+  try {
+    const savedCart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+    if (!Array.isArray(savedCart)) {
+      throw new Error("Saved cart is not a list.");
+    }
+
+    cart = savedCart
+      .filter(item =>
+        item &&
+        typeof item.foodId === "string" &&
+        Number.isInteger(item.quantity) &&
+        item.quantity > 0 &&
+        item.quantity <= 20
+      )
+      .map(item => ({ foodId: item.foodId, quantity: item.quantity }));
+  } catch (error) {
+    console.error("Could not restore the saved cart:", error);
+    cart = [];
+  }
+}
+
+function persistCart() {
+  try {
+    localStorage.setItem(
+      CART_KEY,
+      JSON.stringify(cart.map(item => ({
+        foodId: item.foodId,
+        quantity: item.quantity
+      })))
+    );
+    return true;
+  } catch (error) {
+    console.error("Could not save the cart on this browser:", error);
+    return false;
+  }
+}
+
+function getDemoCard() {
+  try {
+    const card = JSON.parse(localStorage.getItem(DEMO_CARD_KEY) || "null");
+    return card && card.brand === "Demo Visa" && card.last4 === "4242"
+      ? card
+      : null;
+  } catch (error) {
+    console.error("Could not read the demo payment method:", error);
+    return null;
+  }
+}
+
+function updateAccountDisplay() {
+  const accountLink = document.getElementById("accountLink");
+  const profileName = document.getElementById("profileName");
+  const profileRole = document.getElementById("profileRole");
+  const profileAvatar = document.getElementById("profileAvatar");
+  const nameField = document.getElementById("customerNameField");
+  const nameInput = document.getElementById("customerName");
+
+  if (currentCustomer) {
+    profileName.textContent = currentCustomer.name;
+    profileRole.textContent = "My account";
+    profileAvatar.textContent = currentCustomer.name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join("")
+      .toUpperCase();
+    accountLink.setAttribute("aria-label", "Manage customer account");
+    nameField.hidden = true;
+    nameInput.value = currentCustomer.name;
+  } else {
+    profileName.textContent = "Sign in";
+    profileRole.textContent = "Customer account";
+    profileAvatar.textContent = "SI";
+    accountLink.setAttribute("aria-label", "Sign in or create a customer account");
+    nameField.hidden = false;
+    nameInput.value = "";
+  }
+}
+
+async function loadCustomerSession() {
+  const response = await fetch("/api/auth/session", {
+    credentials: "same-origin"
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || "Could not check your account.");
+  }
+
+  currentCustomer = result.role === "customer" ? result.user : null;
+  updateAccountDisplay();
+
+  const card = getDemoCard();
+  const demoOption = document.querySelector('#paymentMethod option[value="Demo card"]');
+  demoOption.disabled = !card;
+  if (!card && document.getElementById("paymentMethod").value === "Demo card") {
+    document.getElementById("paymentMethod").value = "Cash on delivery";
+  }
+
+  document.getElementById("paymentCardBrand").textContent = card ? "VISA" : "DEMO";
+  document.getElementById("paymentCardLabel").textContent = card
+    ? "Demo Visa added"
+    : "Add demo card";
+  document.getElementById("paymentCardDetails").textContent = card
+    ? "Ending in 4242"
+    : "No real card is stored";
+}
 
 function saveOrderToHistory(order) {
   try {
@@ -24,14 +135,37 @@ function saveOrderToHistory(order) {
 
 async function loadFoods() {
   const response = await fetch("/api/foods");
-  foods = await response.json();
-  cart.forEach(item => {
+  if (!response.ok) {
+    throw new Error("Could not load the menu. Please refresh the page.");
+  }
+  const result = await response.json();
+  if (!Array.isArray(result)) {
+    throw new Error("The server returned an invalid menu.");
+  }
+  foods = result;
+  const cartChanges = [];
+  cart = cart.filter(item => {
     const updatedFood = foods.find(food => food._id === item.foodId);
-    if (updatedFood) item.price = updatedFood.price;
+    if (!updatedFood || Number(updatedFood.stock) < 1) {
+      cartChanges.push(`${item.name || "An item"} is no longer available`);
+      return false;
+    }
+
+    if (item.quantity > Number(updatedFood.stock)) {
+      item.quantity = Number(updatedFood.stock);
+      cartChanges.push(`${updatedFood.name} quantity adjusted to available stock`);
+    }
+
+    item.name = updatedFood.name;
+    item.image = updatedFood.image || foodImageFor(updatedFood);
+    item.price = updatedFood.price;
+    return true;
   });
   renderFoods();
   showCart();
-  loadRecommendations();
+  if (cartChanges.length) {
+    document.getElementById("message").textContent = cartChanges.join(". ") + ".";
+  }
 }
 
 function escapeHtml(value) {
@@ -132,8 +266,14 @@ function addToCart(id) {
   const existing = cart.find(item => item.foodId === id);
 
   if (existing) {
+    if (existing.quantity >= 20 || existing.quantity >= Number(food.stock)) {
+      document.getElementById("message").textContent =
+        "The selected quantity is at the available limit.";
+      return;
+    }
     existing.quantity++;
   } else {
+    if (Number(food.stock) < 1) return;
     cart.push({
       foodId: id,
       name: food.name,
@@ -171,6 +311,7 @@ function showCart() {
   );
 
   document.getElementById("total").innerText = "Total: Rs. " + total;
+  persistCart();
 }
 
 function removeItem(id) {
@@ -189,42 +330,70 @@ async function loadRecommendations() {
 }
 
 async function placeOrder() {
-  const customerName =
-    document.getElementById("customerName").value.trim();
+  const customerName = currentCustomer
+    ? currentCustomer.name
+    : document.getElementById("customerName").value.trim();
+  const paymentMethod = document.getElementById("paymentMethod").value;
+  const message = document.getElementById("message");
+  const button = document.getElementById("placeOrderButton");
 
   if (!customerName || cart.length === 0) {
-    alert("Enter your name and select food!");
+    message.textContent = cart.length === 0
+      ? "Add an item to your order first."
+      : "Enter your name before placing the order.";
     return;
   }
 
-  const response = await fetch("/api/orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      customerName,
-      items: cart.map(item => ({
-        foodId: item.foodId,
-        quantity: item.quantity
-      }))
-    })
-  });
-
-  const result = await response.json();
-
-  if (!response.ok) {
-    alert(result.message);
+  if (paymentMethod === "Demo card" && !getDemoCard()) {
+    message.textContent = "Add the demo card before selecting it.";
     return;
   }
 
-  const historySaved = saveOrderToHistory(result.order);
-  document.getElementById("message").innerText = historySaved
-    ? result.message + " Total: Rs. " + result.order.total
-    : result.message + " Total: Rs. " + result.order.total +
-      ". This browser couldn't save your order history.";
-  cart = [];
-  showCart();
-  document.getElementById("customerName").value = "";
-  loadRecommendations();
+  button.disabled = true;
+  button.textContent = "Placing order…";
+  message.textContent = "";
+  try {
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerName,
+        paymentMethod,
+        items: cart.map(item => ({
+          foodId: item.foodId,
+          quantity: item.quantity
+        }))
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      message.textContent = result.message || "Could not place the order.";
+      return;
+    }
+
+    const historySaved = currentCustomer || saveOrderToHistory(result.order);
+    message.textContent = historySaved
+      ? result.message + " Total: Rs. " + result.order.total
+      : result.message + " Total: Rs. " + result.order.total +
+        ". This browser couldn't save your order history.";
+    cart = [];
+    showCart();
+    if (!currentCustomer) document.getElementById("customerName").value = "";
+    try {
+      await loadFoods();
+    } catch (error) {
+      console.error("Could not refresh the menu after ordering:", error);
+      message.textContent += " Refresh the page to update stock.";
+    }
+  } catch (error) {
+    message.textContent = error.message ||
+      "Could not reach the server. Your cart is unchanged; please try again.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Place Order";
+  }
 }
 
 function scrollToCart() {
@@ -236,7 +405,16 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-loadFoods();
+restoreCart();
+loadCustomerSession().catch(error => {
+  console.error("Could not load your account:", error);
+  document.getElementById("message").textContent =
+    "Account status could not be checked. Refresh the page before ordering.";
+});
+loadFoods().catch(error => {
+  document.getElementById("foodMenu").innerHTML =
+    `<p class="empty-state">${escapeHtml(error.message)}</p>`;
+});
 
 
 // =================================
@@ -325,31 +503,18 @@ async function sendMessage() {
   if (suggestions) suggestions.remove();
 
   const isGreeting =
-    /^(hi|hello|hey)(\s+there)?[!,.? ]*$/.test(message) ||
-    /^good (morning|afternoon|evening)[!,.? ]*$/.test(message);
+    /^(hi+|h+i+|hello+|helo+|hlo+|hey+|greetings|howdy)(\s+there)?[!,.? ]*$/.test(message) ||
+    /^(?:good\s+)?(morning|afternoon|evening|night)[!,.? ]*$/.test(message) ||
+    /^what'?s up[!,.? ]*$/.test(message);
 
   if (isGreeting) {
-    if (chatStage === "quantity" && pendingFood) {
-      addChatMessage(
-        `Hi! 😊 I’m ready to add ${pendingFood.name}. How many would you like (1–20)?`,
-        "bot"
-      );
-    } else if (chatStage === "name") {
-      addChatMessage(
-        "Hello! 😊 I just need your name to finish preparing the order. What name should I use?",
-        "bot"
-      );
-    } else if (chatStage === "confirm") {
-      addChatMessage(
-        "Hi again! 😊 Would you like me to place the order? Reply YES to confirm or NO to cancel.",
-        "bot"
-      );
-    } else {
-      addChatMessage(
-        "Hello! 👋 Welcome to SmartBite. I can suggest something tasty, answer menu questions, or help you place an order. What are you in the mood for?",
-        "bot"
-      );
-    }
+    pendingFood = null;
+    chatStage = "food";
+    chatCustomerName = "";
+    addChatMessage(
+      "Welcome to our menu! What would you like to order?",
+      "bot"
+    );
     return;
   }
 
@@ -469,7 +634,10 @@ async function sendMessage() {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            customerName: chatCustomerName,
+            customerName: currentCustomer
+              ? currentCustomer.name
+              : chatCustomerName,
+            paymentMethod: document.getElementById("paymentMethod").value,
             items: chatCart.map(item => ({
               foodId: item.foodId,
               quantity: item.quantity
@@ -485,7 +653,7 @@ async function sendMessage() {
         }
 
         addChatMessage(
-          saveOrderToHistory(result.order)
+          currentCustomer || saveOrderToHistory(result.order)
             ? "🎉 Order placed successfully!\nTotal: Rs. " +
               result.order.total + "\nYou can view it on the Orders page."
             : "🎉 Order placed successfully!\nTotal: Rs. " +
@@ -497,8 +665,6 @@ async function sendMessage() {
         chatCart = [];
         chatStage = "food";
         chatCustomerName = "";
-        loadRecommendations();
-
       } catch (error) {
         addChatMessage("Server error. Try again.", "bot");
       }

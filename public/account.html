@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Account | SmartBite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="payment-page">
+  <main class="payment-wrap account-wrap">
+    <header class="payment-header">
+      <a class="payment-brand" href="/">🍽️ SmartBite</a>
+      <a class="payment-back" href="/">← Back to menu</a>
+    </header>
+
+    <section id="accountForms" class="payment-card account-card">
+      <h1 id="accountTitle">Sign in</h1>
+      <p>Sign in to keep your order history with your account, or create an account to get started.</p>
+
+      <div class="account-switch" role="group" aria-label="Account action">
+        <button id="showLogin" class="account-switch-active" type="button">Sign in</button>
+        <button id="showRegister" type="button">Create account</button>
+      </div>
+
+      <p id="accountMessage" class="payment-status" role="status" aria-live="polite"></p>
+
+      <form id="loginForm" class="account-form">
+        <label>
+          Email
+          <input name="email" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="payment-submit" type="submit">Sign in</button>
+      </form>
+
+      <form id="registerForm" class="account-form" hidden>
+        <label>
+          Name
+          <input name="name" autocomplete="name" maxlength="80" required>
+        </label>
+        <label>
+          Email
+          <input name="email" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label>
+          Password (at least 8 characters)
+          <input name="password" type="password" autocomplete="new-password"
+            minlength="8" maxlength="128" required>
+        </label>
+        <button class="payment-submit" type="submit">Create account</button>
+      </form>
+    </section>
+
+    <section id="accountSignedIn" class="payment-card account-card" hidden>
+      <h1>Your account</h1>
+      <p id="signedInName"></p>
+      <p id="signedInEmail"></p>
+      <div class="account-actions">
+        <a class="payment-submit account-action-link" href="/orders.html">View my orders</a>
+        <button id="signOutButton" class="account-signout" type="button">Sign out</button>
+      </div>
+      <p id="signedInMessage" class="payment-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="account.js"></script>
+</body>
+</html>

@@ -21,16 +21,19 @@
       <header class="topbar admin-topbar">
         <div>
           <h1>My Orders</h1>
-          <p>Review orders placed from this browser.</p>
+          <p>Review orders placed from this browser or signed-in account.</p>
         </div>
-        <a class="back-to-menu" href="/">← Back to menu</a>
+        <div class="admin-header-actions">
+          <a class="back-to-menu" href="/account.html">My account</a>
+          <a class="back-to-menu" href="/">← Back to menu</a>
+        </div>
       </header>
 
       <div class="admin-page-content">
         <div class="admin-page-heading">
           <div>
             <h2>My order history</h2>
-            <p>Only orders placed here are shown. Admin reports are separate.</p>
+            <p>Sign in to see account orders across devices. Guest orders stay in this browser.</p>
           </div>
           <button class="admin-refresh" type="button" onclick="loadOrders()">Refresh orders</button>
         </div>

@@ -122,7 +122,7 @@ async function addFood(event) {
   const formData = new FormData(form);
 
   try {
-    const food = await readResponse(await fetch("/api/foods", {
+    const result = await readResponse(await fetch("/api/foods", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -135,7 +135,7 @@ async function addFood(event) {
     }));
 
     form.reset();
-    showAdminMessage(`${food.name} added to the menu.`);
+    showAdminMessage(`${result.food.name} added to the menu.`);
     await loadFoods();
   } catch (error) {
     showAdminMessage(error.message, true);
@@ -147,7 +147,7 @@ async function updateFoodPrice(event, foodId) {
   const formData = new FormData(event.currentTarget);
 
   try {
-    const food = await readResponse(await fetch(`/api/foods/${foodId}/price`, {
+    const result = await readResponse(await fetch(`/api/foods/${foodId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -156,7 +156,7 @@ async function updateFoodPrice(event, foodId) {
       })
     }));
 
-    showAdminMessage(`${food.name} price and stock updated.`);
+    showAdminMessage(`${result.food.name} price and stock updated.`);
     await loadFoods();
   } catch (error) {
     showAdminMessage(error.message, true);
@@ -177,6 +177,7 @@ async function loadOrders() {
             <span>${order.items.map(item =>
               `${escapeHtml(item.name)} × ${Number(item.quantity)}`
             ).join(", ")}</span>
+            <small>${escapeHtml(order.paymentMethod || "Cash on delivery")} · ${escapeHtml(order.paymentStatus || "Pending")}</small>
             <small>${new Date(order.date).toLocaleString()}</small>
           </div>
           <div>

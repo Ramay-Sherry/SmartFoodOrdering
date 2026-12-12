@@ -3,10 +3,15 @@ const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const path = require("path");
+const crypto = require("crypto");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const app = express();
+const sessionCookieName = "smartbite_admin";
+const sessionDurationMs = 8 * 60 * 60 * 1000;
+const customerSessionCookieName = "smartbite_customer";
+const customerSessionDurationMs = 30 * 24 * 60 * 60 * 1000;
 
 // ======================================================
 // FEATURE 1: MIDDLEWARE
@@ -22,6 +27,300 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "..", "public", "index.html"));
 });
 
+function constantTimeEqual(left, right) {
+  const leftBuffer = Buffer.from(String(left));
+  const rightBuffer = Buffer.from(String(right));
+  return leftBuffer.length === rightBuffer.length &&
+    crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function adminSessionSecret() {
+  const secret = process.env.SESSION_SECRET;
+  return typeof secret === "string" &&
+    secret.length >= 32 &&
+    !secret.startsWith("replace-with-")
+    ? secret
+    : null;
+}
+
+function adminCredentialsConfigured() {
+  return Boolean(
+    process.env.ADMIN_USERNAME &&
+    process.env.ADMIN_USERNAME.trim() &&
+    process.env.ADMIN_PASSWORD &&
+    process.env.ADMIN_PASSWORD.length >= 12 &&
+    !process.env.ADMIN_PASSWORD.startsWith("replace-with-") &&
+    adminSessionSecret()
+  );
+}
+
+function signSession(expiration) {
+  return crypto
+    .createHmac("sha256", adminSessionSecret())
+    .update(expiration)
+    .digest("hex");
+}
+
+function getSessionToken(req) {
+  const cookies = (req.headers.cookie || "").split(";");
+  const sessionCookie = cookies.find(cookie =>
+    cookie.trim().startsWith(`${sessionCookieName}=`)
+  );
+  return sessionCookie
+    ? sessionCookie.trim().slice(sessionCookieName.length + 1)
+    : "";
+}
+
+function hasAdminSession(req) {
+  const secret = adminSessionSecret();
+  if (!secret) return false;
+
+  const [expiration, signature, ...extra] = getSessionToken(req).split(".");
+  if (
+    extra.length ||
+    !/^\d+$/.test(expiration || "") ||
+    Number(expiration) <= Date.now() ||
+    !signature
+  ) {
+    return false;
+  }
+
+  return constantTimeEqual(signature, signSession(expiration));
+}
+
+function requireAdmin(req, res, next) {
+  if (!hasAdminSession(req)) {
+    return res.status(401).json({ message: "Admin sign-in required" });
+  }
+  next();
+}
+
+function needsReplicaSet(error) {
+  return typeof error.message === "string" &&
+    /Transaction numbers are only allowed|does not support retryable writes|replica set/i
+      .test(error.message);
+}
+
+const replicaSetRequiredMessage =
+  "Checkout requires MongoDB configured as a replica set and retryWrites=false in MONGODB_URI. Follow backend/README.md.";
+
+function setSessionCookie(res, value, maxAge) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader(
+    "Set-Cookie",
+    `${sessionCookieName}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`
+  );
+}
+
+function getCookie(req, name) {
+  const cookie = (req.headers.cookie || "").split(";").find(part =>
+    part.trim().startsWith(`${name}=`)
+  );
+  return cookie ? cookie.trim().slice(name.length + 1) : "";
+}
+
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function hashPassword(password, salt) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, 64, (error, derivedKey) => {
+      if (error) return reject(error);
+      resolve(derivedKey.toString("hex"));
+    });
+  });
+}
+
+function setCustomerSessionCookie(res, value, maxAge) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader(
+    "Set-Cookie",
+    `${customerSessionCookieName}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`
+  );
+}
+
+async function customerFromRequest(req) {
+  const token = getCookie(req, customerSessionCookieName);
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+
+  const session = await CustomerSession.findOne({
+    tokenHash: hashToken(token),
+    expiresAt: { $gt: new Date() }
+  }).populate("customerId", "name email");
+
+  return session ? session.customerId : null;
+}
+
+app.get("/api/auth/session", async (req, res) => {
+  if (hasAdminSession(req)) return res.json({ role: "admin" });
+
+  try {
+    const customer = await customerFromRequest(req);
+    res.json({
+      role: customer ? "customer" : null,
+      user: customer
+        ? { name: customer.name, email: customer.email }
+        : null
+    });
+  } catch (error) {
+    console.error("Could not read customer session:", error);
+    res.status(500).json({ message: "Could not read sign-in status" });
+  }
+});
+
+app.post("/api/auth/admin-login", (req, res) => {
+  if (!adminCredentialsConfigured()) {
+    return res.status(503).json({
+      message: "Set ADMIN_USERNAME, an ADMIN_PASSWORD of at least 12 characters, and a random SESSION_SECRET of at least 32 characters in backend/.env"
+    });
+  }
+
+  const { username, password } = req.body;
+  if (
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    !constantTimeEqual(username, process.env.ADMIN_USERNAME) ||
+    !constantTimeEqual(password, process.env.ADMIN_PASSWORD)
+  ) {
+    return res.status(401).json({ message: "Invalid username or password" });
+  }
+
+  const expiration = String(Date.now() + sessionDurationMs);
+  setSessionCookie(
+    res,
+    `${expiration}.${signSession(expiration)}`,
+    sessionDurationMs / 1000
+  );
+  res.json({ role: "admin" });
+});
+
+app.post("/api/auth/admin-logout", (req, res) => {
+  setSessionCookie(res, "", 0);
+  res.json({ message: "Signed out" });
+});
+
+app.post("/api/auth/register", async (req, res) => {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+    ? req.body
+    : {};
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email = typeof body.email === "string"
+    ? body.email.trim().toLowerCase()
+    : "";
+  const password = typeof body.password === "string"
+    ? body.password
+    : "";
+
+  if (
+    !name ||
+    name.length > 80 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    password.length < 8 ||
+    password.length > 128
+  ) {
+    return res.status(400).json({
+      message: "Enter a name, valid email, and password with 8–128 characters."
+    });
+  }
+
+  try {
+    const passwordSalt = crypto.randomBytes(16).toString("hex");
+    const passwordHash = await hashPassword(password, passwordSalt);
+    const customer = await Customer.create({
+      name,
+      email,
+      passwordSalt,
+      passwordHash
+    });
+    const token = crypto.randomBytes(32).toString("hex");
+
+    await CustomerSession.create({
+      customerId: customer._id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + customerSessionDurationMs)
+    });
+
+    setCustomerSessionCookie(
+      res,
+      token,
+      customerSessionDurationMs / 1000
+    );
+    res.status(201).json({
+      role: "customer",
+      user: { name: customer.name, email: customer.email }
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "An account with that email already exists." });
+    }
+    console.error("Customer registration failed:", error);
+    res.status(500).json({ message: "Could not create your account." });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+    ? req.body
+    : {};
+  const email = typeof body.email === "string"
+    ? body.email.trim().toLowerCase()
+    : "";
+  const password = typeof body.password === "string"
+    ? body.password
+    : "";
+
+  if (!email || email.length > 254 || !password || password.length > 128) {
+    return res.status(400).json({ message: "Enter your email and password." });
+  }
+
+  try {
+    const customer = await Customer.findOne({ email });
+    const passwordHash = await hashPassword(
+      password,
+      customer ? customer.passwordSalt : "smartbite-invalid-login-salt"
+    );
+    if (!customer || !constantTimeEqual(passwordHash, customer.passwordHash)) {
+      return res.status(401).json({ message: "Email or password is incorrect." });
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    await CustomerSession.create({
+      customerId: customer._id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + customerSessionDurationMs)
+    });
+
+    setCustomerSessionCookie(
+      res,
+      token,
+      customerSessionDurationMs / 1000
+    );
+    res.json({
+      role: "customer",
+      user: { name: customer.name, email: customer.email }
+    });
+  } catch (error) {
+    console.error("Customer sign-in failed:", error);
+    res.status(500).json({ message: "Could not sign in." });
+  }
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  try {
+    const token = getCookie(req, customerSessionCookieName);
+    if (/^[a-f0-9]{64}$/.test(token)) {
+      await CustomerSession.deleteOne({ tokenHash: hashToken(token) });
+    }
+    setCustomerSessionCookie(res, "", 0);
+    res.json({ message: "Signed out" });
+  } catch (error) {
+    console.error("Customer sign-out failed:", error);
+    res.status(500).json({ message: "Could not sign out." });
+  }
+});
+
 // ======================================================
 // FEATURE 2: DATABASE CONNECTION
 // Mongoose connects Node.js with MongoDB.
@@ -29,6 +328,8 @@ app.get("/", (req, res) => {
 
 const mongoUri = process.env.MONGODB_URI ||
   "mongodb://127.0.0.1:27017/SmartFoodDB?retryWrites=false";
+
+let supportsTransactions = false;
 
 mongoose.connect(mongoUri)
   .then(() => console.log("MongoDB Connected"))
@@ -96,6 +397,53 @@ foodSchema.index({ name: 1 });
 
 const Food = mongoose.model("Food", foodSchema);
 
+const customerSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 80
+  },
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    maxlength: 254
+  },
+  passwordSalt: {
+    type: String,
+    required: true
+  },
+  passwordHash: {
+    type: String,
+    required: true
+  }
+}, { timestamps: true });
+
+const Customer = mongoose.model("Customer", customerSchema);
+
+const customerSessionSchema = new mongoose.Schema({
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Customer",
+    required: true
+  },
+  tokenHash: {
+    type: String,
+    required: true,
+    unique: true
+  },
+  expiresAt: {
+    type: Date,
+    required: true,
+    index: { expires: 0 }
+  }
+}, { timestamps: true });
+
+const CustomerSession = mongoose.model("CustomerSession", customerSessionSchema);
+
 
 // ======================================================
 // FEATURE 5: FOOD IMAGE FUNCTION
@@ -133,10 +481,28 @@ function foodImageFor(name, category) {
 
 const orderSchema = new mongoose.Schema({
 
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Customer",
+    default: null
+  },
+
   customerName: {
     type: String,
     required: true,
     trim: true
+  },
+
+  paymentMethod: {
+    type: String,
+    enum: ["Cash on delivery", "Demo card"],
+    default: "Cash on delivery"
+  },
+
+  paymentStatus: {
+    type: String,
+    enum: ["Pending", "Demo - not charged"],
+    default: "Pending"
   },
 
   items: [{
@@ -187,7 +553,9 @@ const orderSchema = new mongoose.Schema({
 // ======================================================
 
 orderSchema.index({ date: -1 });
+orderSchema.index({ status: 1, date: -1 });
 orderSchema.index({ "items.foodId": 1 });
+orderSchema.index({ customerId: 1, date: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 
@@ -200,6 +568,11 @@ const Order = mongoose.model("Order", orderSchema);
 async function seedFoods() {
 
   const count = await Food.countDocuments();
+
+  await Food.updateMany(
+    { $or: [{ stock: { $exists: false } }, { stock: null }] },
+    { $set: { stock: 100 } }
+  );
 
   if (count === 0) {
 
@@ -223,7 +596,7 @@ async function seedFoods() {
 // Admin adds a new food item.
 // ======================================================
 
-app.post("/api/foods", async (req, res) => {
+app.post("/api/foods", requireAdmin, async (req, res) => {
 
   try {
 
@@ -346,7 +719,7 @@ app.get("/api/foods/:id", async (req, res) => {
 // Updates food name, category, price, image and stock.
 // ======================================================
 
-app.patch("/api/foods/:id", async (req, res) => {
+app.patch("/api/foods/:id", requireAdmin, async (req, res) => {
 
   try {
 
@@ -401,7 +774,7 @@ app.patch("/api/foods/:id", async (req, res) => {
     const food = await Food.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!food) {
@@ -429,7 +802,7 @@ app.patch("/api/foods/:id", async (req, res) => {
 // Food remains stored in MongoDB.
 // ======================================================
 
-app.delete("/api/foods/:id", async (req, res) => {
+app.delete("/api/foods/:id", requireAdmin, async (req, res) => {
 
   try {
 
@@ -440,7 +813,7 @@ app.delete("/api/foods/:id", async (req, res) => {
     const food = await Food.findByIdAndUpdate(
       req.params.id,
       { $set: { available: false } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!food) {
@@ -462,39 +835,149 @@ app.delete("/api/foods/:id", async (req, res) => {
 
 
 // ======================================================
-// FEATURE 14: MONGODB TRANSACTION
+// FEATURE 14: ORDER PLACEMENT
 // POST /api/orders
-//
-// Transaction ensures:
-// 1. Stock decreases.
-// 2. Order is saved.
-// 3. If any operation fails, all changes are rolled back.
-//
-// IMPORTANT: MongoDB replica set is required.
 // ======================================================
 
-app.post("/api/orders", async (req, res) => {
+async function reserveOrderItems(quantities, session) {
+  const savedItems = [];
+  let total = 0;
 
-  const session = await mongoose.startSession();
+  for (const [foodId, quantity] of quantities) {
+    const options = { returnDocument: "after" };
+    if (session) options.session = session;
+
+    const food = await Food.findOneAndUpdate(
+      {
+        _id: foodId,
+        available: true,
+        stock: { $gte: quantity }
+      },
+      { $inc: { stock: -quantity } },
+      options
+    );
+
+    if (!food) {
+      throw new Error("Food unavailable or insufficient stock");
+    }
+
+    savedItems.push({
+      foodId: food._id,
+      name: food.name,
+      quantity,
+      price: food.price
+    });
+    total += food.price * quantity;
+  }
+
+  return { savedItems, total };
+}
+
+function newOrder({ customer, customerName, paymentMethod, savedItems, total }) {
+  return new Order({
+    customerId: customer ? customer._id : null,
+    customerName,
+    paymentMethod,
+    paymentStatus: paymentMethod === "Demo card"
+      ? "Demo - not charged"
+      : "Pending",
+    items: savedItems,
+    total
+  });
+}
+
+async function placeOrderWithCompensation(orderDetails, quantities) {
+  const reservedItems = [];
 
   try {
+    const savedItems = [];
+    let total = 0;
 
-    const { customerName, items } = req.body;
+    for (const [foodId, quantity] of quantities) {
+      const food = await Food.findOneAndUpdate(
+        {
+          _id: foodId,
+          available: true,
+          stock: { $gte: quantity }
+        },
+        { $inc: { stock: -quantity } },
+        { returnDocument: "after" }
+      );
+
+      if (!food) {
+        throw new Error("Food unavailable or insufficient stock");
+      }
+
+      reservedItems.push({ foodId: food._id, quantity });
+      savedItems.push({
+        foodId: food._id,
+        name: food.name,
+        quantity,
+        price: food.price
+      });
+      total += food.price * quantity;
+    }
+
+    const order = newOrder({ ...orderDetails, savedItems, total });
+    await order.save();
+    return order;
+  } catch (error) {
+    const rollbackErrors = [];
+    for (const item of reservedItems.reverse()) {
+      try {
+        const result = await Food.updateOne(
+          { _id: item.foodId },
+          { $inc: { stock: item.quantity } }
+        );
+        if (result.matchedCount !== 1) {
+          throw new Error(`Food ${item.foodId} is missing`);
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError);
+      }
+    }
+
+    if (rollbackErrors.length) {
+      console.error("Order stock rollback was incomplete:", rollbackErrors);
+      throw new Error(
+        "Order failed and stock could not be fully restored. Contact the administrator."
+      );
+    }
+    throw error;
+  }
+}
+
+app.post("/api/orders", async (req, res) => {
+  let session;
+
+  try {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const customer = await customerFromRequest(req);
+    const customerName = customer
+      ? customer.name
+      : typeof body.customerName === "string"
+        ? body.customerName.trim()
+        : "";
+    const { items } = body;
+    const paymentMethod = body.paymentMethod || "Cash on delivery";
 
     if (
-      typeof customerName !== "string" ||
-      !customerName.trim() ||
+      !customerName ||
+      customerName.length > 80 ||
       !Array.isArray(items) ||
       items.length === 0
     ) {
-      return res.status(400).json({ message: "Invalid order" });
+      return res.status(400).json({ message: "Enter your name and select food." });
     }
 
-    // Prevent duplicate food entries from being processed separately.
+    if (!["Cash on delivery", "Demo card"].includes(paymentMethod)) {
+      return res.status(400).json({ message: "Invalid payment method." });
+    }
+
     const quantities = new Map();
-
     for (const item of items) {
-
       if (
         !item ||
         !mongoose.isValidObjectId(item.foodId) ||
@@ -502,103 +985,61 @@ app.post("/api/orders", async (req, res) => {
         Number(item.quantity) < 1 ||
         Number(item.quantity) > 20
       ) {
-        return res.status(400).json({
-          message: "Invalid food ID or quantity"
-        });
+        return res.status(400).json({ message: "Invalid food ID or quantity." });
       }
 
       const id = item.foodId.toString();
-
-      quantities.set(
-        id,
-        (quantities.get(id) || 0) + Number(item.quantity)
-      );
-
+      quantities.set(id, (quantities.get(id) || 0) + Number(item.quantity));
       if (quantities.get(id) > 20) {
         return res.status(400).json({
-          message: "Maximum 20 units per food item"
+          message: "Maximum 20 units per food item."
         });
       }
-
     }
 
-    let savedItems = [];
-    let total = 0;
+    const orderDetails = {
+      customer,
+      customerName,
+      paymentMethod
+    };
+    let order;
 
-    // TRANSACTION START
-    await session.withTransaction(async () => {
-
-      for (const [foodId, quantity] of quantities) {
-
-        // ATOMIC STOCK UPDATE:
-        // Stock is decreased only if sufficient stock exists.
-        const food = await Food.findOneAndUpdate(
-          {
-            _id: foodId,
-            available: true,
-            stock: { $gte: quantity }
-          },
-          {
-            $inc: { stock: -quantity }
-          },
-          {
-            new: true,
-            session
-          }
+    if (supportsTransactions) {
+      session = await mongoose.startSession();
+      order = await session.withTransaction(async () => {
+        const { savedItems, total } = await reserveOrderItems(
+          quantities,
+          session
         );
-
-        if (!food) {
-          throw new Error("Food unavailable or insufficient stock");
-        }
-
-        savedItems.push({
-
-          foodId: food._id,
-          name: food.name,
-          quantity,
-          price: food.price
-
+        const transactionalOrder = newOrder({
+          ...orderDetails,
+          savedItems,
+          total
         });
-
-        total += food.price * quantity;
-
-      }
-
-      // SAVE ORDER INSIDE THE SAME TRANSACTION.
-      const order = new Order({
-
-        customerName: customerName.trim(),
-        items: savedItems,
-        total
-
+        await transactionalOrder.save({ session });
+        return transactionalOrder;
       });
+    } else {
+      order = await placeOrderWithCompensation(orderDetails, quantities);
+    }
 
-      await order.save({ session });
-
-    });
-
-    // TRANSACTION COMMITTED SUCCESSFULLY
     res.status(201).json({
-      message: "Order placed successfully",
-      items: savedItems,
-      total
+      message: paymentMethod === "Demo card"
+        ? "Order placed. Demo card was not charged."
+        : "Order placed successfully. Pay on delivery.",
+      order
     });
-
   } catch (error) {
-
-    console.error("Order transaction failed:", error);
-
-    res.status(400).json({
-      message: error.message || "Order failed"
+    console.error("Order placement failed:", error);
+    if (needsReplicaSet(error)) {
+      return res.status(503).json({ message: replicaSetRequiredMessage });
+    }
+    res.status(error.message.includes("Food unavailable") ? 409 : 500).json({
+      message: error.message || "Order failed."
     });
-
   } finally {
-
-    // RELEASE DATABASE SESSION
-    await session.endSession();
-
+    if (session) await session.endSession();
   }
-
 });
 
 
@@ -608,7 +1049,7 @@ app.post("/api/orders", async (req, res) => {
 // Sorting orders by newest first.
 // ======================================================
 
-app.get("/api/orders", async (req, res) => {
+app.get("/api/orders", requireAdmin, async (req, res) => {
 
   try {
 
@@ -626,13 +1067,30 @@ app.get("/api/orders", async (req, res) => {
 
 });
 
+app.get("/api/orders/mine", async (req, res) => {
+  try {
+    const customer = await customerFromRequest(req);
+    if (!customer) {
+      return res.status(401).json({ message: "Sign in to view your orders." });
+    }
+
+    const orders = await Order.find({ customerId: customer._id })
+      .sort({ date: -1 })
+      .lean();
+    res.json(orders);
+  } catch (error) {
+    console.error("Could not fetch customer orders:", error);
+    res.status(500).json({ message: "Could not fetch your orders." });
+  }
+});
+
 
 // ======================================================
 // FEATURE 16: READ SINGLE ORDER
 // GET /api/orders/:id
 // ======================================================
 
-app.get("/api/orders/:id", async (req, res) => {
+app.get("/api/orders/:id", requireAdmin, async (req, res) => {
 
   try {
 
@@ -663,7 +1121,7 @@ app.get("/api/orders/:id", async (req, res) => {
 // Admin changes order status.
 // ======================================================
 
-app.patch("/api/orders/:id/status", async (req, res) => {
+app.patch("/api/orders/:id/status", requireAdmin, async (req, res) => {
 
   try {
 
@@ -680,7 +1138,7 @@ app.patch("/api/orders/:id/status", async (req, res) => {
     const order = await Order.findByIdAndUpdate(
       req.params.id,
       { $set: { status: req.body.status } },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!order) {
@@ -709,7 +1167,7 @@ app.patch("/api/orders/:id/status", async (req, res) => {
 // Both operations succeed or fail together.
 // ======================================================
 
-app.patch("/api/orders/:id/cancel", async (req, res) => {
+app.patch("/api/orders/:id/cancel", requireAdmin, async (req, res) => {
 
   const session = await mongoose.startSession();
 
@@ -732,7 +1190,7 @@ app.patch("/api/orders/:id/cancel", async (req, res) => {
           $set: { status: "Cancelled" }
         },
         {
-          new: true,
+          returnDocument: "after",
           session
         }
       );
@@ -747,7 +1205,7 @@ app.patch("/api/orders/:id/cancel", async (req, res) => {
         const food = await Food.findByIdAndUpdate(
           item.foodId,
           { $inc: { stock: item.quantity } },
-          { session, new: true }
+          { session, returnDocument: "after" }
         );
 
         if (!food) {
@@ -767,7 +1225,11 @@ app.patch("/api/orders/:id/cancel", async (req, res) => {
 
   } catch (error) {
 
-    res.status(400).json({ message: error.message });
+    res.status(needsReplicaSet(error) ? 503 : 400).json({
+      message: needsReplicaSet(error)
+        ? replicaSetRequiredMessage
+        : error.message
+    });
 
   } finally {
 
@@ -919,6 +1381,257 @@ app.get("/api/bestsellers", async (req, res) => {
 
 });
 
+app.get("/api/admin/sales-report", requireAdmin, async (req, res) => {
+  try {
+    const report = await Order.aggregate([
+      { $match: { status: { $ne: "Cancelled" } } },
+      { $unwind: "$items" },
+      {
+        $lookup: {
+          from: Food.collection.name,
+          localField: "items.foodId",
+          foreignField: "_id",
+          as: "food"
+        }
+      },
+      { $unwind: "$food" },
+      {
+        $group: {
+          _id: "$food.category",
+          unitsSold: { $sum: "$items.quantity" },
+          orderIds: { $addToSet: "$_id" },
+          revenue: {
+            $sum: { $multiply: ["$items.price", "$items.quantity"] }
+          }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          category: "$_id",
+          unitsSold: 1,
+          orderCount: { $size: "$orderIds" },
+          revenue: 1
+        }
+      },
+      { $sort: { category: 1 } }
+    ]);
+
+    res.json(report);
+  } catch (error) {
+    console.error("Could not build sales report:", error);
+    res.status(500).json({ message: "Could not load sales report" });
+  }
+});
+
+app.post("/api/admin/validation-check", requireAdmin, async (req, res) => {
+  try {
+    const database = mongoose.connection.db;
+    const hasDemoCollection = await database
+      .listCollections({ name: "demo_records" }, { nameOnly: true })
+      .hasNext();
+
+    if (!hasDemoCollection) {
+      return res.status(503).json({
+        message: "Run npm run seed:large-data to configure the MongoDB validator."
+      });
+    }
+
+    try {
+      await database.collection("demo_records").insertOne({
+        recordNumber: "invalid",
+        category: "",
+        amount: -1,
+        createdAt: "not-a-date"
+      });
+    } catch (error) {
+      if (error.code === 121) {
+        return res.json({
+          rejected: true,
+          message: "MongoDB rejected the invalid document as expected."
+        });
+      }
+      throw error;
+    }
+
+    res.status(500).json({
+      rejected: false,
+      message: "The demo_records collection does not have the expected validator."
+    });
+  } catch (error) {
+    console.error("MongoDB validation demo failed:", error);
+    res.status(500).json({ message: "Could not test MongoDB validation" });
+  }
+});
+
+app.post("/api/admin/transaction-rollback", requireAdmin, async (req, res) => {
+  const session = await mongoose.startSession();
+  const rollbackMarker = "SMARTBITE_TEST_ROLLBACK";
+
+  try {
+    const food = await Food.findOne({ available: true, stock: { $gte: 1 } })
+      .select("stock")
+      .lean();
+
+    if (!food) {
+      return res.status(409).json({
+        message: "Add an available menu item with stock before testing rollback."
+      });
+    }
+
+    const stockBefore = food.stock;
+
+    try {
+      await session.withTransaction(async () => {
+        const update = await Food.updateOne(
+          { _id: food._id, stock: { $gte: 1 } },
+          { $inc: { stock: -1 } },
+          { session }
+        );
+        if (update.modifiedCount !== 1) {
+          throw new Error("Could not reserve stock for the rollback test");
+        }
+        throw new Error(rollbackMarker);
+      });
+    } catch (error) {
+      if (error.message !== rollbackMarker) throw error;
+    }
+
+    const foodAfter = await Food.findById(food._id).select("stock").lean();
+    if (!foodAfter || foodAfter.stock !== stockBefore) {
+      throw new Error("The transaction rollback did not restore stock");
+    }
+
+    res.json({
+      rolledBack: true,
+      message: "Transaction aborted and stock was restored.",
+      stockBefore,
+      stockAfter: foodAfter.stock
+    });
+  } catch (error) {
+    console.error("Transaction rollback demo failed:", error);
+    res.status(500).json({
+      message: "Could not run transaction rollback test. Confirm MongoDB is a replica set."
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+function findExplainStage(plan, wantedStage) {
+  if (!plan || typeof plan !== "object") return null;
+  if (plan.stage === wantedStage) return plan;
+
+  for (const value of Object.values(plan)) {
+    if (Array.isArray(value)) {
+      for (const child of value) {
+        const match = findExplainStage(child, wantedStage);
+        if (match) return match;
+      }
+    } else if (value && typeof value === "object") {
+      const match = findExplainStage(value, wantedStage);
+      if (match) return match;
+    }
+  }
+
+  return null;
+}
+
+app.get("/api/admin/query-plan", requireAdmin, async (req, res) => {
+  try {
+    const database = mongoose.connection.db;
+    const hasDemoCollection = await database
+      .listCollections({ name: "demo_records" }, { nameOnly: true })
+      .hasNext();
+
+    if (!hasDemoCollection) {
+      return res.status(503).json({
+        message: "Run npm run seed:large-data before comparing query plans."
+      });
+    }
+
+    const collection = database.collection("demo_records");
+    const documentsInCollection = await collection.countDocuments();
+    const filter = { recordNumber: { $gte: 1 } };
+    const before = await collection.find(filter)
+      .hint({ $natural: 1 })
+      .explain("executionStats");
+    const after = await collection.find(filter)
+      .hint({ recordNumber: 1 })
+      .explain("executionStats");
+    const beforeStage = findExplainStage(
+      before.executionStats.executionStages,
+      "COLLSCAN"
+    );
+    const afterStage = findExplainStage(
+      after.executionStats.executionStages,
+      "IXSCAN"
+    );
+
+    res.json({
+      documentsInCollection,
+      before: {
+        stage: beforeStage ? "COLLSCAN" : before.queryPlanner.winningPlan.stage,
+        totalDocsExamined: before.executionStats.totalDocsExamined,
+        executionTimeMillis: before.executionStats.executionTimeMillis
+      },
+      after: {
+        stage: afterStage ? "IXSCAN" : after.queryPlanner.winningPlan.stage,
+        totalDocsExamined: after.executionStats.totalDocsExamined,
+        executionTimeMillis: after.executionStats.executionTimeMillis
+      }
+    });
+  } catch (error) {
+    console.error("Query plan comparison failed:", error);
+    res.status(500).json({
+      message: "Could not compare query plans. Run the large-data seed and confirm its index exists."
+    });
+  }
+});
+
+app.get("/api/admin/demo-records", requireAdmin, async (req, res) => {
+  const page = Number(req.query.page || 1);
+  const requestedLimit = Number(req.query.limit || 20);
+
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(requestedLimit) ||
+    requestedLimit < 1
+  ) {
+    return res.status(400).json({ message: "Page and limit must be positive integers" });
+  }
+
+  const limit = Math.min(requestedLimit, 100);
+
+  try {
+    const database = mongoose.connection.db;
+    const hasDemoCollection = await database
+      .listCollections({ name: "demo_records" }, { nameOnly: true })
+      .hasNext();
+
+    if (!hasDemoCollection) {
+      return res.status(503).json({
+        message: "Run npm run seed:large-data to create the demo dataset."
+      });
+    }
+
+    const collection = database.collection("demo_records");
+    const total = await collection.countDocuments();
+    const totalPages = Math.ceil(total / limit);
+    const records = await collection.find({})
+      .sort({ recordNumber: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray();
+
+    res.json({ page, limit, total, totalPages, records });
+  } catch (error) {
+    console.error("Could not load demo records:", error);
+    res.status(500).json({ message: "Could not load demo records" });
+  }
+});
+
 
 // ======================================================
 // FEATURE 21: GLOBAL ERROR HANDLING
@@ -945,11 +1658,25 @@ async function startServer() {
   try {
 
     await mongoose.connection.asPromise();
+    const hello = await mongoose.connection.db.admin().command({ hello: 1 });
+    supportsTransactions = Boolean(hello.setName || hello.msg === "isdbgrid");
+    console.log(
+      supportsTransactions
+        ? "MongoDB transactions available"
+        : "Standalone MongoDB detected; using guarded order rollback"
+    );
+
+    await Promise.all([
+      Customer.init(),
+      CustomerSession.init(),
+      Order.init()
+    ]);
 
     await seedFoods();
 
-    app.listen(3000, () => {
-      console.log("Server running at http://localhost:3000");
+    const port = Number(process.env.PORT) || 3000;
+    app.listen(port, () => {
+      console.log(`Server running at http://localhost:${port}`);
     });
 
   } catch (error) {

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "seed:large-data": "node scripts/seed-large-data.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check server.js && node --check ../public/app.js && node --check ../public/admin.js && node --check ../public/account.js && node --check ../public/orders.js && node --check ../public/payment.js && node --check scripts/seed-large-data.js"
   },
   "keywords": [],
   "author": "",

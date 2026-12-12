@@ -25,14 +25,14 @@
           <input id="searchInput" type="search" placeholder="Search by food name" oninput="filterFoods()">
           <span>⌕</span>
         </label>
-        <div class="profile">
-          <button class="notification" title="Notifications">♧</button>
-          <div class="avatar">JM</div>
+        <a class="profile profile-link" id="accountLink" href="/account.html" aria-label="Sign in or manage your account">
+          <span class="notification" aria-hidden="true">♧</span>
+          <div class="avatar" id="profileAvatar">SI</div>
           <div class="profile-copy">
-            <strong>Jeremy</strong>
-            <small>User</small>
+            <strong id="profileName">Sign in</strong>
+            <small id="profileRole">Customer account</small>
           </div>
-        </div>
+        </a>
       </header>
 
       <div class="content-grid">
@@ -91,12 +91,12 @@
           <a class="debit-card" href="/payment.html" aria-label="Open the payment card information page">
             <div class="card-top">
               <span>Payment Method</span>
-              <strong>VISA</strong>
+              <strong id="paymentCardBrand">DEMO</strong>
             </div>
-            <strong class="card-action">Add payment card</strong>
+            <strong class="card-action" id="paymentCardLabel">Add demo card</strong>
             <div class="card-bottom">
-              <span>Demo checkout</span>
-              <span>Click to add →</span>
+              <span id="paymentCardDetails">No real card is stored</span>
+              <span>Manage →</span>
             </div>
           </a>
 
@@ -108,9 +108,20 @@
             <div id="cart" class="cart-list"></div>
             <div class="checkout">
               <h3 id="total">Total: Rs. 0</h3>
-              <input id="customerName" placeholder="Enter customer name">
-              <button onclick="placeOrder()">Place Order</button>
-              <p id="message"></p>
+              <label id="customerNameField" class="checkout-field">
+                Your name
+                <input id="customerName" autocomplete="name" placeholder="Enter your name">
+              </label>
+              <label class="checkout-field">
+                Payment
+                <select id="paymentMethod">
+                  <option value="Cash on delivery">Cash on delivery</option>
+                  <option value="Demo card" disabled>Demo card (not charged)</option>
+                </select>
+              </label>
+              <p class="checkout-demo-note">Demo checkout only. No real payment is collected.</p>
+              <button id="placeOrderButton" onclick="placeOrder()">Place Order</button>
+              <p id="message" role="status" aria-live="polite"></p>
             </div>
           </section>
         </aside>

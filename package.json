@@ -1,0 +1,9 @@
+{
+  "name": "smart-food-ordering",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --check start.js && npm --prefix backend test"
+  }
+}
